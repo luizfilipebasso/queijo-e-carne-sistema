@@ -1,0 +1,431 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#231710">
+<meta name="robots" content="noindex">
+<title>Escala dos Motoboys — Queijo e Carne</title>
+<link rel="icon" href="img/logo.png">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Instrument+Sans:wght@400;500;600;700&display=swap" rel="stylesheet">
+<!-- Escala dos motoboys (dono, 29/11/2026). Página pública, sem login: cada motoboy escolhe a unidade, os dias
+     fixos da semana e as folgas do mês. As respostas vão para public.escalas_motoboys pelas funções
+     escala_motoboy_ler/escala_motoboy_salvar (migração 20261129000039). Visual do guia design/DESIGN.md. -->
+<style>
+:root {
+  --font: "Instrument Sans", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  --bg: #F6EDD3; --card: #FFFBEE; --card-2: #FAF1D6;
+  --ink: #2B1E12; --ink-2: #5A4A36; --ink-3: #6F5E48;
+  --line: #E6D8B2; --line-strong: #CDBB8A;
+  --accent: #E3A02B; --accent-ink: #8A5600; --accent-soft: rgba(227,160,43,.18);
+  --good: #2F6B35; --bad: #A33A2B; --bad-soft: rgba(163,58,43,.10); --bad-line: rgba(163,58,43,.40);
+  --bar: #231710; --bar-ink: #F3E9D3; --bar-ink-2: #CDBE9F;
+  --hero: #2B1E12; --hero-ink: #FBF3DC; --hero-ink-2: #D3C6A8; --hero-rule: rgba(251,243,220,.18); --hero-num: #F2B646;
+  --shadow: 0 1px 2px rgba(60,40,10,.06), 0 6px 18px rgba(60,40,10,.04);
+  color-scheme: light;
+  padding-top: env(safe-area-inset-top, 0px); padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) { :root {
+  --bg: #150E09; --card: #1F1610; --card-2: #281D15;
+  --ink: #F3E9D6; --ink-2: #C9BA9F; --ink-3: #A39479;
+  --line: #33261B; --line-strong: #4A382A;
+  --accent: #F0B13A; --accent-ink: #F0B13A; --accent-soft: rgba(240,177,58,.16);
+  --good: #8FC272; --bad: #EA8575; --bad-soft: rgba(234,133,117,.13); --bad-line: rgba(234,133,117,.42);
+  --bar: #0E0905; --shadow: 0 1px 2px rgba(0,0,0,.4); color-scheme: dark } }
+
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--bg); color: var(--ink); font-family: var(--font); font-size: 14.5px; line-height: 1.45;
+  -webkit-font-smoothing: antialiased; font-variant-numeric: tabular-nums; }
+body::before { content: ""; position: fixed; inset: 0 0 auto; height: env(safe-area-inset-top, 0px); z-index: 30; background: var(--bar); }
+p { margin: 0; }
+button, input, select { font-family: inherit; }
+:focus-visible { outline: 2px solid var(--accent-ink); outline-offset: 2px; }
+[hidden] { display: none !important; }
+
+header.brandbar { position: sticky; top: env(safe-area-inset-top, 0px); z-index: 20; background: var(--bar); color: var(--bar-ink); }
+.brandbar .in { max-width: 1040px; margin: 0 auto; display: flex; align-items: center; gap: 12px;
+  padding-block: 10px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+.brandbar img { width: 36px; height: 36px; border-radius: 50%; flex-shrink: 0; box-shadow: 0 0 0 1.5px rgba(240,177,58,.6); }
+.brandbar .bn { font-weight: 600; font-size: 15px; line-height: 1.2; }
+.brandbar .bn small { display: block; font-weight: 400; font-size: 12px; color: var(--bar-ink-2); }
+.brandbar .month-badge { margin-left: auto; text-align: right; }
+.brandbar .month-badge small { display: block; font-size: 12px; color: var(--bar-ink-2); }
+.brandbar .month-badge strong { font-weight: 600; font-size: 15px; color: #F0B13A; white-space: nowrap; }
+
+main { max-width: 1040px; margin: 0 auto; padding-block: 24px 48px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px));
+  display: grid; grid-template-columns: minmax(0, 1fr); gap: 16px; }
+.intro h1 { font-size: 26px; font-weight: 600; letter-spacing: -.02em; line-height: 1.15; margin: 0 0 4px; text-wrap: balance; }
+.intro p { color: var(--ink-2); max-width: 60ch; }
+.steps { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.side { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+@media (min-width: 900px) {
+  main { grid-template-columns: minmax(0, 1fr) 320px; align-items: start; }
+  .intro { grid-column: 1 / -1; }
+  .side { position: sticky; top: calc(env(safe-area-inset-top, 0px) + 76px); }
+}
+
+section.card { background: var(--card); border: 1px solid var(--line); border-radius: 14px; padding: 24px; box-shadow: var(--shadow);
+  display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+@media (max-width: 520px) { section.card { padding: 18px; } }
+.section-head { display: flex; align-items: center; gap: 10px; }
+.num { width: 26px; height: 26px; border-radius: 50%; background: var(--accent); color: #231710; font-weight: 700; font-size: 13px;
+  display: grid; place-items: center; flex-shrink: 0; }
+h2 { font-size: 16px; font-weight: 600; margin: 0; }
+.hint { color: var(--ink-3); font-size: 13px; }
+
+.fields { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; }
+@media (min-width: 620px) { .fields { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); } }
+label.field, fieldset.field, div.field { display: flex; flex-direction: column; gap: 6px; font-weight: 500; color: var(--ink-2); font-size: 13.5px; border: 0; margin: 0; padding: 0; min-width: 0; }
+fieldset.field legend { padding: 0; margin-bottom: 6px; }
+input[type=text], select { font-size: 14.5px; color: var(--ink); background: var(--card-2); border: 1px solid var(--line-strong); border-radius: 8px; padding: 10px 12px; min-width: 0; width: 100%; }
+.selects { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
+.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.seg button { font-size: 14px; font-weight: 600; padding: 10px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--card-2); color: var(--ink-2); cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #231710; }
+
+.weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.wd { font-size: 14px; font-weight: 600; padding: 12px 0; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--card-2); color: var(--ink-2); cursor: pointer; }
+.wd[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #231710; }
+.quick { display: flex; flex-wrap: wrap; gap: 6px; }
+.chipbtn { font-size: 13px; font-weight: 500; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink-2); cursor: pointer; }
+.chipbtn:hover, .wd:hover, .seg button:hover { border-color: var(--accent-ink); }
+
+.monthbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.monthbar strong { font-size: 15px; font-weight: 600; }
+.arrow { font-size: 18px; line-height: 1; width: 36px; height: 36px; border-radius: 8px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink); cursor: pointer; }
+.arrow:disabled { opacity: .35; cursor: default; }
+.cal { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.cal .dow { text-align: center; font-size: 12px; color: var(--ink-3); padding-bottom: 2px; }
+.day { aspect-ratio: 1 / .9; max-width: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
+  border-radius: 8px; font-size: 14px; font-weight: 600; border: 1px solid transparent; background: transparent; color: var(--ink-3); padding: 0; }
+.day.work { background: var(--accent-soft); color: var(--ink); cursor: pointer; }
+.day.work:hover { border-color: var(--accent-ink); }
+.day.off { background: var(--bad-soft); color: var(--bad); border-color: var(--bad-line); cursor: pointer; }
+.day small { font-size: 10.5px; font-weight: 600; }
+.day.past { cursor: default; opacity: .45; }
+.day:disabled:not(.past) { opacity: .6; }
+.legend { display: flex; flex-wrap: wrap; gap: 14px; font-size: 12.5px; color: var(--ink-3); }
+.legend span::before { content: ""; display: inline-block; width: 11px; height: 11px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.legend .l-work::before { background: var(--accent-soft); border: 1px solid var(--accent); }
+.legend .l-off::before { background: var(--bad-soft); border: 1px solid var(--bad-line); }
+.legend .l-none::before { border: 1px solid var(--line-strong); }
+
+.hero { background: var(--hero); color: var(--hero-ink); border-radius: 14px; padding: 22px 22px 20px; display: flex; flex-direction: column; gap: 14px; }
+.hero .who { font-size: 13px; color: var(--hero-ink-2); }
+.hero .who strong { color: var(--hero-ink); font-weight: 600; }
+.hero .big { display: flex; align-items: baseline; gap: 10px; }
+.hero .big b { font-size: 56px; font-weight: 600; letter-spacing: -.025em; line-height: 1; color: var(--hero-num); }
+.hero .big span { font-size: 14px; color: var(--hero-ink-2); }
+.hero dl { margin: 0; display: grid; gap: 10px; border-top: 1px solid var(--hero-rule); padding-top: 14px; }
+.hero dl div { display: flex; justify-content: space-between; gap: 12px; font-size: 13.5px; }
+.hero dt { color: var(--hero-ink-2); }
+.hero dd { margin: 0; font-weight: 600; text-align: right; min-width: 0; }
+.hero .earn { border-top: 1px solid var(--hero-rule); padding-top: 14px; display: flex; flex-direction: column; gap: 4px; }
+.hero .earn div { display: flex; justify-content: space-between; align-items: baseline; gap: 12px; }
+.hero .earn span { font-size: 13.5px; color: var(--hero-ink-2); }
+.hero .earn strong { font-size: 24px; font-weight: 600; letter-spacing: -.015em; color: var(--hero-ink); white-space: nowrap; }
+.hero .earn small { font-size: 12px; color: var(--hero-ink-2); }
+
+.primary { width: 100%; font-size: 15px; font-weight: 600; padding: 14px; border-radius: 10px; border: 0; background: var(--accent); color: #231710; cursor: pointer; }
+.primary:disabled { opacity: .5; cursor: default; }
+.status { min-height: 1.4em; font-size: 13px; color: var(--ink-3); text-align: center; }
+.status.ok { color: var(--good); font-weight: 500; }
+.status.err { color: var(--bad); font-weight: 500; }
+.notice { background: var(--bad-soft); border: 1px solid var(--bad-line); color: var(--ink); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; }
+</style>
+</head>
+<body>
+<header class="brandbar">
+  <div class="in">
+    <img src="img/logo.png" alt="Queijo e Carne">
+    <div class="bn">Queijo e Carne<small>Escala dos motoboys</small></div>
+    <div class="month-badge"><small>Escala de</small><strong id="barMonth"></strong></div>
+  </div>
+</header>
+
+<main>
+  <div class="intro">
+    <h1>Monte sua escala</h1>
+    <p>Escolha os dias em que você quer trabalhar toda semana e depois marque as datas em que precisa de folga.</p>
+  </div>
+
+  <div class="steps">
+    <p class="notice" id="noStore" hidden>Este navegador não guarda dados (talvez esteja numa aba anônima). Você consegue salvar, mas para mudar depois vai precisar abrir o link numa aba normal.</p>
+
+    <section class="card">
+      <div class="section-head"><span class="num">1</span><h2>Seus dados e dias fixos</h2></div>
+      <div class="field">
+        <span id="unidadeLabel">Unidade em que você trabalha</span>
+        <div class="seg" role="group" aria-labelledby="unidadeLabel">
+          <button type="button" id="uSM" data-u="SM" aria-pressed="false">Santa Maria</button>
+          <button type="button" id="uSP" data-u="SP" aria-pressed="false">São Paulo</button>
+        </div>
+      </div>
+      <div class="fields">
+        <label class="field" for="nome">Seu nome
+          <input type="text" id="nome" autocomplete="name" placeholder="Ex.: João Silva" maxlength="60">
+        </label>
+        <fieldset class="field">
+          <legend>Desde quando trabalha com a gente</legend>
+          <div class="selects">
+            <select id="inicioMes" aria-label="Mês em que começou"><option value="">Mês</option></select>
+            <select id="inicioAno" aria-label="Ano em que começou"><option value="">Ano</option></select>
+          </div>
+        </fieldset>
+      </div>
+      <p class="hint">Se não lembrar o mês certo de quando começou, coloque o mais perto que lembrar.</p>
+      <div class="field" style="gap:10px">
+        <span>Dias em que quer trabalhar toda semana</span>
+        <div class="weekdays" id="weekdays"></div>
+        <div class="quick">
+          <button class="chipbtn" id="qSegSex" type="button">Seg a sex</button>
+          <button class="chipbtn" id="qSegSab" type="button">Seg a sáb</button>
+          <button class="chipbtn" id="qTodos" type="button">Todos os dias</button>
+          <button class="chipbtn" id="qLimpar" type="button">Limpar</button>
+        </div>
+      </div>
+    </section>
+
+    <section class="card">
+      <div class="section-head"><span class="num">2</span><h2>Folgas do mês</h2></div>
+      <p class="hint" id="calHint"></p>
+      <div class="monthbar">
+        <button class="arrow" id="prev" type="button" aria-label="Mês anterior">‹</button>
+        <strong id="monthLabel"></strong>
+        <button class="arrow" id="next" type="button" aria-label="Próximo mês">›</button>
+      </div>
+      <div class="cal" id="cal"></div>
+      <div class="legend"><span class="l-work">Trabalho</span><span class="l-off">Folga</span><span class="l-none">Não trabalha</span></div>
+    </section>
+  </div>
+
+  <aside class="side">
+    <div class="hero" aria-live="polite">
+      <p class="who" id="who">Sua escala</p>
+      <div class="big"><b id="bigNum">0</b><span id="bigLabel">dias de trabalho</span></div>
+      <dl>
+        <div><dt>Dias fixos</dt><dd id="sumDias">Nenhum ainda</dd></div>
+        <div><dt>Folgas</dt><dd id="sumFolgas">Nenhuma</dd></div>
+        <div><dt>Começou em</dt><dd id="sumInicio">Não informado</dd></div>
+      </dl>
+      <div class="earn">
+        <div><span>Ganhos estimados</span><strong id="sumGanhos">R$ 0</strong></div>
+        <small>Cálculo aproximado: R$ 250 por dia de trabalho.</small>
+      </div>
+    </div>
+    <button class="primary" id="save" type="button" disabled>Salvar minha escala</button>
+    <p class="status" id="status" role="status"></p>
+  </aside>
+</main>
+
+<script type="module">
+import { supabase } from './js/supabase.js';
+
+const DOW = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
+const MES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
+const UNIDADES = { SM: "Santa Maria", SP: "São Paulo" };
+const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(2, "0");
+const today = new Date(); today.setHours(0,0,0,0);
+const baseMonth = new Date(today.getFullYear(), today.getMonth(), 1);
+const MAX_AHEAD = 3;
+const VALOR_DIA = 250; // estimativa de ganho por dia de trabalho, em reais
+
+let state = { unidade: "", nome: "", inicio: "", dias: [], folgas: {} };
+let offset = 1;      // mês mostrado (0 = mês atual); começa no próximo
+let dirty = false, saving = false;
+
+/* Código deste celular: gerado uma vez e guardado no navegador; é com ele que a pessoa volta e muda a escala. */
+const CHAVE = "qc-escala-token";
+let token = null, guardado = true;
+try { token = localStorage.getItem(CHAVE); } catch { guardado = false; }
+if (!token) {
+  token = crypto.randomUUID();
+  try { localStorage.setItem(CHAVE, token); } catch { guardado = false; }
+}
+if (!guardado) $("noStore").hidden = false;
+
+const monthOf = off => new Date(baseMonth.getFullYear(), baseMonth.getMonth() + off, 1);
+const keyOf = d => d.getFullYear() + "-" + pad(d.getMonth() + 1);
+const isoOf = d => keyOf(d) + "-" + pad(d.getDate());
+const labelOf = d => MES[d.getMonth()] + " de " + d.getFullYear();
+const daysIn = d => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+
+/* ---------- Passo 1 ---------- */
+function renderUnidade() {
+  for (const b of [$("uSM"), $("uSP")]) b.setAttribute("aria-pressed", b.dataset.u === state.unidade);
+}
+for (const b of [$("uSM"), $("uSP")]) b.onclick = () => { state.unidade = b.dataset.u; renderUnidade(); changed(false); };
+
+function renderWeekdays() {
+  const box = $("weekdays"); box.textContent = "";
+  DOW.forEach((n, i) => {
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "wd"; b.textContent = n;
+    b.setAttribute("aria-pressed", state.dias.includes(i));
+    b.onclick = () => toggleDia(i);
+    box.appendChild(b);
+  });
+}
+function toggleDia(i) {
+  state.dias = state.dias.includes(i) ? state.dias.filter(x => x !== i) : [...state.dias, i].sort();
+  changed();
+}
+function setDias(arr) { state.dias = arr; changed(); }
+$("qSegSex").onclick = () => setDias([1,2,3,4,5]);
+$("qSegSab").onclick = () => setDias([1,2,3,4,5,6]);
+$("qTodos").onclick = () => setDias([0,1,2,3,4,5,6]);
+$("qLimpar").onclick = () => setDias([]);
+$("nome").addEventListener("input", e => { state.nome = e.target.value; changed(false); });
+
+MES.forEach((n, i) => { const o = document.createElement("option"); o.value = pad(i + 1); o.textContent = cap(n); $("inicioMes").appendChild(o); });
+for (let y = today.getFullYear(); y >= today.getFullYear() - 30; y--) { const o = document.createElement("option"); o.value = y; o.textContent = y; $("inicioAno").appendChild(o); }
+function readInicio() {
+  const m = $("inicioMes").value, y = $("inicioAno").value;
+  state.inicio = (m && y) ? y + "-" + m : "";
+  changed(false);
+}
+$("inicioMes").addEventListener("change", readInicio);
+$("inicioAno").addEventListener("change", readInicio);
+function showInicio() {
+  const [y, m] = (state.inicio || "").split("-");
+  $("inicioAno").value = y || ""; $("inicioMes").value = m || "";
+}
+
+/* ---------- Passo 2 ---------- */
+function renderCal() {
+  const m = monthOf(offset), key = keyOf(m);
+  $("monthLabel").textContent = cap(labelOf(m));
+  $("barMonth").textContent = cap(MES[m.getMonth()]) + " " + m.getFullYear();
+  $("prev").disabled = offset <= 0; $("next").disabled = offset >= MAX_AHEAD;
+  const folgas = state.folgas[key] || [];
+  const cal = $("cal"); cal.textContent = "";
+  DOW.forEach(n => { const h = document.createElement("div"); h.className = "dow"; h.textContent = n; cal.appendChild(h); });
+  for (let i = 0; i < m.getDay(); i++) cal.appendChild(document.createElement("div"));
+  for (let d = 1; d <= daysIn(m); d++) {
+    const date = new Date(m.getFullYear(), m.getMonth(), d), iso = isoOf(date);
+    const works = state.dias.includes(date.getDay()), past = date < today, off = folgas.includes(iso);
+    const b = document.createElement("button");
+    b.type = "button"; b.className = "day";
+    const num = document.createElement("span"); num.textContent = d; b.appendChild(num);
+    if (works) {
+      b.classList.add(off ? "off" : "work");
+      if (off) { const s = document.createElement("small"); s.textContent = "folga"; b.appendChild(s); }
+      b.setAttribute("aria-label", d + " de " + MES[m.getMonth()] + (off ? ", folga" : ", trabalho"));
+      if (past) { b.classList.add("past"); b.disabled = true; }
+      else b.onclick = () => toggleFolga(key, iso);
+    } else { b.disabled = true; b.setAttribute("aria-label", d + ", não trabalha"); }
+    cal.appendChild(b);
+  }
+  $("calHint").textContent = state.dias.length
+    ? "Os dias em âmbar são os que você trabalha. Toque num deles para pedir folga nessa data. Toque de novo para desfazer."
+    : "Escolha seus dias fixos no passo 1 para ver aqui os dias de trabalho do mês.";
+  renderSummary();
+}
+function toggleFolga(key, iso) {
+  const list = state.folgas[key] || [];
+  state.folgas[key] = list.includes(iso) ? list.filter(x => x !== iso) : [...list, iso].sort();
+  if (!state.folgas[key].length) delete state.folgas[key];
+  changed();
+}
+function countWork(s, m) {
+  const key = keyOf(m), f = s.folgas[key] || [];
+  let n = 0;
+  for (let d = 1; d <= daysIn(m); d++) {
+    const date = new Date(m.getFullYear(), m.getMonth(), d);
+    if (s.dias.includes(date.getDay()) && !f.includes(isoOf(date))) n++;
+  }
+  return n;
+}
+function renderSummary() {
+  const m = monthOf(offset), key = keyOf(m), f = state.folgas[key] || [];
+  const n = countWork(state, m);
+  const nome = state.nome.trim();
+  const who = $("who"); who.textContent = "";
+  if (nome) { who.append("Escala de "); const s = document.createElement("strong"); s.textContent = nome; who.append(s); who.append(" em " + MES[m.getMonth()]); }
+  else who.textContent = "Sua escala em " + MES[m.getMonth()];
+  $("bigNum").textContent = n;
+  $("bigLabel").textContent = n === 1 ? "dia de trabalho" : "dias de trabalho";
+  $("sumGanhos").textContent = (n * VALOR_DIA).toLocaleString("pt-BR", { style: "currency", currency: "BRL", maximumFractionDigits: 0 });
+  $("sumDias").textContent = state.dias.length === 7 ? "Todos os dias" : (state.dias.length ? state.dias.map(i => DOW[i]).join(", ") : "Nenhum ainda");
+  $("sumFolgas").textContent = f.length ? f.map(iso => Number(iso.slice(8))).join(", ") + " de " + MES[m.getMonth()] : "Nenhuma";
+  if (state.inicio) { const [y, mo] = state.inicio.split("-"); $("sumInicio").textContent = cap(MES[Number(mo) - 1]) + " de " + y; }
+  else $("sumInicio").textContent = "Não informado";
+}
+$("prev").onclick = () => { if (offset > 0) { offset--; renderCal(); } };
+$("next").onclick = () => { if (offset < MAX_AHEAD) { offset++; renderCal(); } };
+
+/* ---------- Salvar ---------- */
+function changed(redraw = true) {
+  dirty = true;
+  if (redraw) { renderWeekdays(); renderCal(); } else renderSummary();
+  setStatus("Você tem alterações não salvas.", "");
+  updateSave();
+}
+function missing() {
+  const m = [];
+  if (!state.unidade) m.push("a unidade");
+  if (!state.nome.trim()) m.push("seu nome");
+  if (!state.inicio) m.push("quando começou");
+  if (!state.dias.length) m.push("os dias fixos");
+  return m;
+}
+function updateSave() {
+  const m = missing();
+  $("save").disabled = saving || m.length > 0;
+  if (m.length && dirty) setStatus("Falta preencher: " + m.join(", ") + ".", "");
+}
+function setStatus(t, cls) { const s = $("status"); s.textContent = t; s.className = "status " + cls; }
+
+$("save").onclick = async () => {
+  // só folgas em dias que ainda são de trabalho, do mês atual em diante
+  const folgas = [];
+  for (const [k, list] of Object.entries(state.folgas)) {
+    if (k < keyOf(baseMonth)) { delete state.folgas[k]; continue; }
+    const keep = list.filter(iso => { const [y,mo,d] = iso.split("-").map(Number); return state.dias.includes(new Date(y, mo-1, d).getDay()); });
+    if (keep.length) { state.folgas[k] = keep; folgas.push(...keep); } else delete state.folgas[k];
+  }
+  saving = true; updateSave(); setStatus("Salvando…", "");
+  const { error } = await supabase.rpc("escala_motoboy_salvar", {
+    p_token: token, p_unidade: state.unidade, p_nome: state.nome.trim().slice(0, 60),
+    p_inicio: state.inicio + "-01", p_dias: state.dias, p_folgas: folgas,
+  });
+  saving = false;
+  if (error) {
+    setStatus("Não deu para salvar agora. Confira sua internet e tente de novo.", "err");
+  } else {
+    dirty = false; renderCal();
+    setStatus("Escala salva. Você pode voltar por este mesmo celular e mudar quando quiser.", "ok");
+  }
+  updateSave();
+};
+window.addEventListener("beforeunload", e => { if (dirty) e.preventDefault(); });
+
+/* ---------- Início ---------- */
+renderUnidade(); renderWeekdays(); renderCal();
+
+(async () => {
+  if (!guardado) return;
+  const { data, error } = await supabase.rpc("escala_motoboy_ler", { p_token: token });
+  if (error) { setStatus("Não consegui carregar sua escala salva. Confira a internet e recarregue a página.", "err"); return; }
+  if (!data || dirty) return;
+  const folgas = {};
+  for (const iso of (data.folgas || [])) (folgas[iso.slice(0, 7)] ||= []).push(iso);
+  state = {
+    unidade: UNIDADES[data.unidade] ? data.unidade : "",
+    nome: String(data.nome || ""),
+    inicio: /^\d{4}-\d{2}$/.test(data.inicio || "") ? data.inicio : "",
+    dias: Array.isArray(data.dias) ? data.dias.filter(n => Number.isInteger(n) && n >= 0 && n < 7) : [],
+    folgas,
+  };
+  $("nome").value = state.nome; showInicio(); renderUnidade();
+  renderWeekdays(); renderCal(); updateSave();
+  setStatus("Esta é a escala que você já salvou. Mude o que precisar e salve de novo.", "");
+})();
+</script>
+</body>
+</html>
