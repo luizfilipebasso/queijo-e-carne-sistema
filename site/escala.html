@@ -82,16 +82,13 @@ label.field, fieldset.field, div.field { display: flex; flex-direction: column; 
 fieldset.field legend { padding: 0; margin-bottom: 6px; }
 input[type=text], select { font-size: 14.5px; color: var(--ink); background: var(--card-2); border: 1px solid var(--line-strong); border-radius: 8px; padding: 10px 12px; min-width: 0; width: 100%; }
 .selects { display: grid; grid-template-columns: 1.4fr 1fr; gap: 8px; }
-.seg { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.seg button { font-size: 14px; font-weight: 600; padding: 10px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--card-2); color: var(--ink-2); cursor: pointer; }
-.seg button[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #231710; }
 
 .weekdays { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .wd { font-size: 14px; font-weight: 600; padding: 12px 0; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--card-2); color: var(--ink-2); cursor: pointer; }
 .wd[aria-pressed="true"] { background: var(--accent); border-color: var(--accent); color: #231710; }
 .quick { display: flex; flex-wrap: wrap; gap: 6px; }
 .chipbtn { font-size: 13px; font-weight: 500; padding: 6px 12px; border-radius: 6px; border: 1px solid var(--line-strong); background: transparent; color: var(--ink-2); cursor: pointer; }
-.chipbtn:hover, .wd:hover, .seg button:hover { border-color: var(--accent-ink); }
+.chipbtn:hover, .wd:hover { border-color: var(--accent-ink); }
 
 .monthbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
 .monthbar strong { font-size: 15px; font-weight: 600; }
@@ -141,7 +138,7 @@ input[type=text], select { font-size: 14.5px; color: var(--ink); background: var
 <header class="brandbar">
   <div class="in">
     <img src="img/logo.png" alt="Queijo e Carne">
-    <div class="bn">Queijo e Carne<small>Escala dos motoboys</small></div>
+    <div class="bn">Queijo e Carne<small>Escala dos motoboys de Santa Maria</small></div>
     <div class="month-badge"><small>Escala de</small><strong id="barMonth"></strong></div>
   </div>
 </header>
@@ -157,13 +154,6 @@ input[type=text], select { font-size: 14.5px; color: var(--ink); background: var
 
     <section class="card">
       <div class="section-head"><span class="num">1</span><h2>Seus dados e dias fixos</h2></div>
-      <div class="field">
-        <span id="unidadeLabel">Unidade em que você trabalha</span>
-        <div class="seg" role="group" aria-labelledby="unidadeLabel">
-          <button type="button" id="uSM" data-u="SM" aria-pressed="false">Santa Maria</button>
-          <button type="button" id="uSP" data-u="SP" aria-pressed="false">São Paulo</button>
-        </div>
-      </div>
       <div class="fields">
         <label class="field" for="nome">Seu nome
           <input type="text" id="nome" autocomplete="name" placeholder="Ex.: João Silva" maxlength="60">
@@ -226,7 +216,7 @@ import { supabase } from './js/supabase.js';
 
 const DOW = ["Dom","Seg","Ter","Qua","Qui","Sex","Sáb"];
 const MES = ["janeiro","fevereiro","março","abril","maio","junho","julho","agosto","setembro","outubro","novembro","dezembro"];
-const UNIDADES = { SM: "Santa Maria", SP: "São Paulo" };
+const UNIDADE = "SM"; // a escala dos motoboys é só de Santa Maria (dono, 29/11/2026)
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(2, "0");
 const today = new Date(); today.setHours(0,0,0,0);
@@ -234,7 +224,7 @@ const baseMonth = new Date(today.getFullYear(), today.getMonth(), 1);
 const MAX_AHEAD = 3;
 const VALOR_DIA = 250; // estimativa de ganho por dia de trabalho, em reais
 
-let state = { unidade: "", nome: "", inicio: "", dias: [], folgas: {} };
+let state = { nome: "", inicio: "", dias: [], folgas: {} };
 let offset = 1;      // mês mostrado (0 = mês atual); começa no próximo
 let dirty = false, saving = false;
 
@@ -256,11 +246,6 @@ const daysIn = d => new Date(d.getFullYear(), d.getMonth() + 1, 0).getDate();
 const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 
 /* ---------- Passo 1 ---------- */
-function renderUnidade() {
-  for (const b of [$("uSM"), $("uSP")]) b.setAttribute("aria-pressed", b.dataset.u === state.unidade);
-}
-for (const b of [$("uSM"), $("uSP")]) b.onclick = () => { state.unidade = b.dataset.u; renderUnidade(); changed(false); };
-
 function renderWeekdays() {
   const box = $("weekdays"); box.textContent = "";
   DOW.forEach((n, i) => {
@@ -368,7 +353,6 @@ function changed(redraw = true) {
 }
 function missing() {
   const m = [];
-  if (!state.unidade) m.push("a unidade");
   if (!state.nome.trim()) m.push("seu nome");
   if (!state.inicio) m.push("quando começou");
   if (!state.dias.length) m.push("os dias fixos");
@@ -391,7 +375,7 @@ $("save").onclick = async () => {
   }
   saving = true; updateSave(); setStatus("Salvando…", "");
   const { error } = await supabase.rpc("escala_motoboy_salvar", {
-    p_token: token, p_unidade: state.unidade, p_nome: state.nome.trim().slice(0, 60),
+    p_token: token, p_unidade: UNIDADE, p_nome: state.nome.trim().slice(0, 60),
     p_inicio: state.inicio + "-01", p_dias: state.dias, p_folgas: folgas,
   });
   saving = false;
@@ -406,7 +390,7 @@ $("save").onclick = async () => {
 window.addEventListener("beforeunload", e => { if (dirty) e.preventDefault(); });
 
 /* ---------- Início ---------- */
-renderUnidade(); renderWeekdays(); renderCal();
+renderWeekdays(); renderCal();
 
 (async () => {
   if (!guardado) return;
@@ -416,13 +400,12 @@ renderUnidade(); renderWeekdays(); renderCal();
   const folgas = {};
   for (const iso of (data.folgas || [])) (folgas[iso.slice(0, 7)] ||= []).push(iso);
   state = {
-    unidade: UNIDADES[data.unidade] ? data.unidade : "",
     nome: String(data.nome || ""),
     inicio: /^\d{4}-\d{2}$/.test(data.inicio || "") ? data.inicio : "",
     dias: Array.isArray(data.dias) ? data.dias.filter(n => Number.isInteger(n) && n >= 0 && n < 7) : [],
     folgas,
   };
-  $("nome").value = state.nome; showInicio(); renderUnidade();
+  $("nome").value = state.nome; showInicio();
   renderWeekdays(); renderCal(); updateSave();
   setStatus("Esta é a escala que você já salvou. Mude o que precisar e salve de novo.", "");
 })();
