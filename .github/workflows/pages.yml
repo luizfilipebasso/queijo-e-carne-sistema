@@ -18,7 +18,8 @@ concurrency:
 jobs:
   # Abre todas as abas em cada tipo de acesso, com dados simulados. Se alguma tela der erro, não publica.
   conferir:
-    runs-on: ubuntu-latest
+    # Fixo no Ubuntu 24.04: em 29/11/2026 o "ubuntu-latest" passou a falhar ao instalar o navegador de teste.
+    runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
