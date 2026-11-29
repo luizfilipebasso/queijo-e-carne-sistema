@@ -53,6 +53,32 @@ try {
       }
       await pagina.close();
     }
+    // Escala dos motoboys (página pública site/escala.html; dono, 29/11/2026). O banco é bloqueado no teste:
+    // a página só precisa abrir sem erro de código, mostrar o formulário e o calendário e caber na tela.
+    const caso = `escala dos motoboys (${tela})`;
+    const pagina = await navegador.newPage({ viewport });
+    const errosEscala = [];
+    pagina.on('pageerror', (e) => errosEscala.push(e.message));
+    await pagina.route(/supabase\.co/, (rota) => rota.abort());
+    try {
+      await pagina.goto(`${BASE}/escala.html`);
+      await pagina.waitForSelector('#cal .day');
+      await pagina.click('#qSegSex');
+      const r = await pagina.evaluate(() => ({
+        letras: document.body.innerText.replace(/\s/g, '').length,
+        dias: document.querySelectorAll('#cal .day').length,
+        trabalho: document.querySelectorAll('#cal .day.work').length,
+        largura: document.documentElement.scrollWidth, tela: window.innerWidth,
+      }));
+      if (errosEscala.length) falhas.push(`${caso}: erro de código: ${errosEscala.join(' | ')}`);
+      if (r.letras < MIN_LETRAS) falhas.push(`${caso}: página quase vazia (${r.letras} letras)`);
+      if (r.dias < 28 || r.trabalho < 1) falhas.push(`${caso}: calendário incompleto (${r.dias} dias, ${r.trabalho} de trabalho)`);
+      if (r.largura > r.tela) falhas.push(`${caso}: passa da largura da tela (${r.largura} > ${r.tela})`);
+      console.log(`ok   ${caso}: ${r.letras} letras, ${r.dias} dias no calendário`);
+    } catch (e) {
+      falhas.push(`${caso}: ${e.message}`);
+    }
+    await pagina.close();
   }
 } finally {
   await navegador?.close();
