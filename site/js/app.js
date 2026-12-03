@@ -8,6 +8,7 @@ import { telaComparar } from './comparar.js';
 import { telaEtiquetas } from './etiquetas.js';
 import { telaLinks } from './links.js';
 import { telaMetas } from './metas.js';
+import { telaRotina } from './rotina.js';
 import { mesAtual, mesesDisponiveis, nomeMes } from './meses.js';
 
 const raiz = document.getElementById('app');
@@ -138,10 +139,14 @@ function abasDe(ctx) {
     return [['etiquetas', 'Etiquetas'], ['indicadores', 'Desempenho'], ['links', 'Links importantes']];
   }
   if (ctx.papel === 'funcionario') return [['indicadores', 'Desempenho'], ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
+  // Assistente administrativo (dono, 03/12/2026): a Rotina é a aba principal; faz os lançamentos da unidade.
+  if (ctx.papel === 'administrativo') return [['rotina', 'Rotina'], ['painel', 'Painel'], ['indicadores', 'Desempenho'], ['lancamentos', 'Lançamentos'], ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
   // Etiquetas: liberada também para dono e gerente (dono, 08/10/2026).
   // Links importantes também para dono e gerente: são eles que enviam os PDFs (dono, 15/10/2026).
   const abas = [['painel', 'Painel'], ['indicadores', 'Desempenho'], ...comparar, ['lancamentos', 'Lançamentos'], ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
   // Metas (só o dono; dono, 10/11/2026): muda metas e prêmios da unidade "a partir do mês tal".
+  // Rotina do administrativo: o dono acompanha e cobre as ausências (dono, 03/12/2026).
+  if (ctx.papel === 'dono') abas.splice(abas.findIndex(([a]) => a === 'lancamentos') + 1, 0, ['rotina', 'Rotina']);
   if (ctx.papel === 'dono') abas.push(['metas', 'Metas'], ['pessoas', 'Pessoas']);
   return abas;
 }
@@ -185,6 +190,7 @@ function montarSistema(ctx) {
     else if (id === 'etiquetas') telaEtiquetas(conteudo, ctx);
     else if (id === 'links') telaLinks(conteudo, ctx);
     else if (id === 'metas') telaMetas(conteudo, ctx);
+    else if (id === 'rotina') telaRotina(conteudo, ctx);
   };
   window.onhashchange = mostrar;
 

@@ -20,7 +20,7 @@ export async function telaLinks(conteudo, ctx) {
     conteudo.append(el('section', {}, el('p', { class: 'aviso aviso-erro' }, 'Erro ao carregar os links: ' + error.message)));
     return;
   }
-  const podeEnviar = ctx.papel === 'dono' || ctx.papel === 'gerente';
+  const podeEnviar = ['dono', 'gerente', 'administrativo'].includes(ctx.papel);
 
   const abrir = async (caminho) => {
     try { await abrirPdf(caminho); } catch (e) { avisar(e.message, 'erro'); }

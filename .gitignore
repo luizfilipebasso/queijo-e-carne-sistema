@@ -14,3 +14,5 @@ design/prints/
 
 # Configuração local do Claude Code
 .claude/
+
+node_modules/

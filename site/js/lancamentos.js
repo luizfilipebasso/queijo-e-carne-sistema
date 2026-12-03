@@ -283,7 +283,9 @@ export async function telaLancamentos(conteudo, ctx) {
       el('p', { class: 'section-desc' }, 'Os 20 registros mais recentes desta unidade. Mês fechado pelo dono não aceita alteração.'),
       historico));
   for (const f of [erros, notas, cmv, nutri]) { f.carregar(); f.carregarRecentes(); }
-  supabase.from('alteracoes').select('*').eq('unidade', unidade).order('em', { ascending: false }).limit(20)
+  // A Rotina do administrativo também grava em "alteracoes"; o histórico dela fica na própria aba Rotina.
+  supabase.from('alteracoes').select('*').eq('unidade', unidade).neq('tabela', 'rotina_execucoes')
+    .order('em', { ascending: false }).limit(20)
     .then(({ data }) => historico.replaceChildren(...(data?.length
       ? data.map(linhaHistorico)
       : [el('p', { class: 'et-dica' }, 'Nenhuma alteração registrada ainda.')])));

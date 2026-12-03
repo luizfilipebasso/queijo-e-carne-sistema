@@ -1,7 +1,7 @@
 // Simulação para conferir as telas sem login e sem banco (dados inventados; nada daqui é real).
 // Usada por testes/conferir-telas.mjs (no GitHub, antes de cada publicação) e à mão em
 // http://localhost:5173/?papel=dono&un=SM seguido de import('/_testes/simulacao.js') no console.
-// Parâmetros do endereço: papel (dono|gerente|funcionario), un (SM|SP), setor, ate (data das vendas),
+// Parâmetros do endereço: papel (dono|gerente|administrativo|funcionario), un (SM|SP), setor, ate (data das vendas),
 // bv (burgers vendidos), enc=1 (mês encerrado), fech=1 (mês fechado pelo dono), semavisos=1.
 const q = new URLSearchParams(location.search);
 const PAPEL = q.get('papel');
@@ -36,10 +36,17 @@ const uAtual = U.find((u) => u.codigo === UN);
 const R = {
   dono: { p: { id: 'p0', nome: 'Dono Teste', ativo: true, user_id: 'u1', eh_dono: true }, v: [], u: U },
   gerente: { p: { id: 'p1', nome: 'Gerente Teste', ativo: true, user_id: 'u1', eh_dono: false }, v: [{ pessoa_id: 'p1', unidade: UN, papel: 'gerente', setor: null, ativo: true }], u: [uAtual] },
+  administrativo: { p: { id: 'p2', nome: 'Assistente Teste', ativo: true, user_id: 'u1', eh_dono: false }, v: [{ pessoa_id: 'p2', unidade: UN, papel: 'administrativo', setor: null, ativo: true }], u: [uAtual] },
   funcionario: { p: { id: 'p1', nome: 'Func Teste', ativo: true, user_id: 'u1', eh_dono: false }, v: [{ pessoa_id: 'p1', unidade: UN, papel: 'funcionario', setor: q.get('setor') || 'atendimento', ativo: true }], u: [uAtual] },
 }[PAPEL];
+// Rotina do administrativo: o caixa de ontem fechado e uma tarefa "não se aplica".
+const HOJE = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
+const ONTEM = new Date(Date.now() - 864e5).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
 const T = {
-  pessoas: [R.p], unidades: R.u, pessoa_unidades: R.v, links_importantes: [],
+  pessoas: [R.p],
+  rotina_execucoes: [
+    { id: 'r1', unidade: UN, tarefa: 'fechar-caixa', referencia: ONTEM, sob_demanda: false, status: 'feita', observacao: 'Sobrou R$ 1,19.', arquivos: [{ caminho: 'x/caixa.pdf', nome: 'caixa.pdf' }], feita_por: 'p2', feita_por_nome: 'Assistente Teste', feita_em: HOJE + 'T12:10:00Z' },
+    { id: 'r2', unidade: UN, tarefa: 'consumos', referencia: ONTEM, sob_demanda: false, status: 'nao_se_aplica', observacao: 'Loja fechada.', arquivos: [], feita_por: 'p2', feita_por_nome: 'Assistente Teste', feita_em: HOJE + 'T12:20:00Z' }], unidades: R.u, pessoa_unidades: R.v, links_importantes: [],
   etiqueta_insumos: [{ id: 'a', nome: 'Descarte', categoria: 'Outros', metodos: [] }, { id: 'b', nome: 'Nutella', categoria: 'Doces', metodos: [{ metodo: 'ambiente', dias: 90 }] }],
   etiqueta_historico: [
     { insumo: 'Descarte', metodo: null, validade: null, manipulado_em: '2026-10-25T20:00:00Z', criado_em: '2026-10-25T20:00:00Z', responsavel: 'Fulano', copias: 1 },

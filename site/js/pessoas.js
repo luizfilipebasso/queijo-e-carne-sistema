@@ -14,6 +14,8 @@ function seletorPapel(valorAtual) {
   return el('select', { class: 'form-input' },
     el('option', { value: 'funcionario', selected: valorAtual === 'funcionario' }, 'Funcionário'),
     el('option', { value: 'gerente', selected: valorAtual === 'gerente' }, 'Gerente'),
+    // Assistente administrativo (dono, 03/12/2026): aba Rotina + lançamentos da unidade, sem incentivo.
+    el('option', { value: 'administrativo', selected: valorAtual === 'administrativo' }, 'Administrativo'),
   );
 }
 
