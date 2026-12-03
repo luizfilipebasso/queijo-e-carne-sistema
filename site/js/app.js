@@ -148,6 +148,8 @@ function abasDe(ctx) {
   // Rotina do administrativo: o dono acompanha e cobre as ausências (dono, 03/12/2026).
   if (ctx.papel === 'dono') abas.splice(abas.findIndex(([a]) => a === 'lancamentos') + 1, 0, ['rotina', 'Rotina']);
   if (ctx.papel === 'dono') abas.push(['metas', 'Metas'], ['pessoas', 'Pessoas']);
+  // O dono não usa as Etiquetas (dono, 03/12/2026): a aba sai do acesso dele. No "Ver como" ela continua aparecendo.
+  if (ctx.papel === 'dono') abas.splice(abas.findIndex(([a]) => a === 'etiquetas'), 1);
   return abas;
 }
 
