@@ -1,5 +1,6 @@
 // Tela Metas (só o dono; dono, 10/11/2026): muda a meta, a super meta e os prêmios de cada indicador da unidade
 // selecionada, sempre "a partir do mês tal" (mês atual ou o próximo), sem reescrever os meses anteriores.
+// Até o dia 10 também dá para corrigir o mês que acabou de passar, só ele (dono, 04/12/2026).
 // Ligar ou desligar um indicador numa unidade continua sendo por SQL (meta com início em 2099 = desligada).
 import { supabase } from './supabase.js';
 import { el, limpar, avisar } from './util.js';
@@ -56,8 +57,16 @@ export async function telaMetas(conteudo, ctx) {
   const mesAtual = hojeBrasil().slice(0, 8) + '01';
   const [ano, mes] = mesAtual.split('-').map(Number);
   const proximoMes = `${mes === 12 ? ano + 1 : ano}-${String(mes === 12 ? 1 : mes + 1).padStart(2, '0')}-01`;
+  const mesAnterior = `${mes === 1 ? ano - 1 : ano}-${String(mes === 1 ? 12 : mes - 1).padStart(2, '0')}-01`;
+  const DIA_LIMITE_MES_ANTERIOR = 10;
+  const corrigeAnterior = Number(hojeBrasil().slice(8, 10)) <= DIA_LIMITE_MES_ANTERIOR;
 
-  const { data: linhas, error } = await supabase.from('metas').select('*').eq('unidade', unidade).order('vale_a_partir_de');
+  const [{ data: linhas, error }, { data: fechado }] = await Promise.all([
+    supabase.from('metas').select('*').eq('unidade', unidade).order('vale_a_partir_de'),
+    corrigeAnterior
+      ? supabase.from('fechamentos').select('mes').eq('unidade', unidade).eq('mes', mesAnterior).maybeSingle()
+      : Promise.resolve({ data: null }),
+  ]);
   if (error) {
     conteudo.append(el('section', {}, el('p', { class: 'aviso aviso-erro' }, 'Erro ao carregar as metas: ' + error.message)));
     return;
@@ -83,15 +92,28 @@ export async function telaMetas(conteudo, ctx) {
     const superMeta = campo(`Super meta (${DICA[tipo]})`, tipo, atual.super_meta);
     const premioMeta = campo('Prêmio da meta (R$)', 'reais', atual.premio_meta);
     const premioSuper = campo('Prêmio da super meta (R$)', 'reais', atual.premio_super);
+    const vigenteEm = (m) => doIndicador.filter((l) => l.vale_a_partir_de <= m).pop();
     const inicio = el('select', { class: 'form-input' },
+      corrigeAnterior && vigenteEm(mesAnterior) && el('option', { value: mesAnterior }, `${nomeMes(mesAnterior)} (só o mês que passou)`),
       el('option', { value: mesAtual }, `${nomeMes(mesAtual)} (mês atual)`),
       el('option', { value: proximoMes, selected: true }, `${nomeMes(proximoMes)} (próximo mês)`));
+
+    // Mês que passou: os campos mostram os valores que valiam nele.
+    inicio.addEventListener('change', () => {
+      const base = inicio.value === mesAnterior ? vigenteEm(mesAnterior) : atual;
+      meta.entrada.value = paraCampo(tipo, base.meta);
+      superMeta.entrada.value = paraCampo(tipo, base.super_meta);
+      premioMeta.entrada.value = paraCampo('reais', base.premio_meta);
+      premioSuper.entrada.value = paraCampo('reais', base.premio_super);
+    });
 
     const formulario = el('form', { class: 'meta-form', hidden: true },
       el('div', { class: 'form-row-pair form-row' }, meta.bloco, temPremio && superMeta.bloco),
       temPremio && el('div', { class: 'form-row-pair form-row' }, premioMeta.bloco, premioSuper.bloco),
       el('div', { class: 'form-row' }, el('label', { class: 'form-label' }, 'Vale a partir de', inicio)),
-      el('p', { class: 'et-dica' }, 'Os meses anteriores não mudam. Mês já fechado continua com os valores gravados no fechamento.'),
+      el('p', { class: 'et-dica' }, corrigeAnterior
+        ? `Os meses anteriores não mudam. Até o dia ${DIA_LIMITE_MES_ANTERIOR} dá para corrigir ${nomeMes(mesAnterior).toLowerCase()}; aí só ele muda.`
+        : 'Os meses anteriores não mudam. Mês já fechado continua com os valores gravados no fechamento.'),
       el('button', { type: 'submit', class: 'btn-primary' }, 'Salvar'));
     const botao = el('button', { type: 'button', class: 'btn-sec', onclick: () => { formulario.hidden = !formulario.hidden; } }, 'Alterar');
 
@@ -112,9 +134,21 @@ export async function telaMetas(conteudo, ctx) {
         return avisar(`A super meta precisa ser ${atual.maior_melhor ? 'maior' : 'menor'} ou igual à meta.`, 'erro');
       }
       if (temPremio && nova.premio_super < nova.premio_meta) return avisar('O prêmio da super meta não pode ser menor que o da meta.', 'erro');
-      const texto = `${nome} em ${ctx.unidade.nome}, a partir de ${nomeMes(nova.vale_a_partir_de).toLowerCase()}:\n\n${resumo(nova)}\n\nConfirmar?`;
+      const doAnterior = nova.vale_a_partir_de === mesAnterior;
+      // Corrigir o mês que passou não pode mudar o mês atual: se o mês atual não tem linha própria, ganha uma
+      // com os valores que valem hoje.
+      const gravar = [nova];
+      if (doAnterior && !doIndicador.some((l) => l.vale_a_partir_de === mesAtual)) {
+        gravar.push({ ...atual, vale_a_partir_de: mesAtual });
+      }
+      const texto = doAnterior
+        ? `${nome} em ${ctx.unidade.nome}, só em ${nomeMes(mesAnterior).toLowerCase()}:\n\n${resumo(nova)}\n\n`
+          + `${nomeMes(mesAtual)} continua com: ${resumo(atual)}.`
+          + (fechado ? `\n\nAtenção: ${nomeMes(mesAnterior).toLowerCase()} já está fechado. Para o prêmio mudar, reabra o mês no Desempenho e feche de novo.` : '')
+          + '\n\nConfirmar?'
+        : `${nome} em ${ctx.unidade.nome}, a partir de ${nomeMes(nova.vale_a_partir_de).toLowerCase()}:\n\n${resumo(nova)}\n\nConfirmar?`;
       if (!confirm(texto)) return;
-      const { error: erro } = await supabase.from('metas').upsert(nova, { onConflict: 'unidade,indicador,vale_a_partir_de' });
+      const { error: erro } = await supabase.from('metas').upsert(gravar, { onConflict: 'unidade,indicador,vale_a_partir_de' });
       if (erro) return avisar('Não foi possível salvar: ' + erro.message, 'erro');
       avisar('Meta salva.');
       limpar(conteudo);
