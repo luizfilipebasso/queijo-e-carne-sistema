@@ -111,6 +111,12 @@ async function sincronizarDia(unidade: Unidade, dia: string, parte: string | nul
         cancelada: v.canceled === 'Y',
         fiado: (v.payments ?? []).some((p: any) => /^FIADO/i.test(p.desc_store_payment_type ?? '')),
         total: v.total_amount ?? 0,
+        // Formas de pagamento, para o fechamento do caixa na Rotina.
+        pagamentos: (v.payments ?? []).map((p: any) => ({
+          tipo: p.desc_store_payment_type ?? null,
+          valor: p.payment_amount ?? 0,
+          em: p.created_at ?? null,
+        })),
         seg_cozinha: somaStatus(historico, 'Cozinha'),
         seg_aguardando_entrega: somaStatus(historico, 'Aguardando entrega'),
         atualizado_saipos: v.updated_at,

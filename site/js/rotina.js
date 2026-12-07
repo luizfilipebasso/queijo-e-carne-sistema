@@ -1,6 +1,7 @@
 // Aba Rotina (assistente administrativo e dono; dono, 03/12/2026).
 // - Hoje: as tarefas do dia (e as atrasadas), cada uma com o passo a passo, observação e anexos.
 //   Marcar como feita grava quem fez e quando; o dono acompanha por aqui e pelo Histórico.
+// - Caixas: os fechamentos do caixa do mês (caixa.js), para ver os anteriores ou fechar um atrasado.
 // - Histórico: o que foi feito, por quem, quando, com observações e anexos.
 // - Todas as tarefas: o manual da rotina (quando cada tarefa aparece e como fazer).
 // As tarefas e as regras de dia ficam em rotina-tarefas.js; o banco guarda rotina_execucoes.
@@ -10,6 +11,7 @@ import {
   TAREFAS, POR_ID, GRUPOS, INICIO_ROTINA, ocorrencias, rotuloReferencia,
   hoje, somarDias, diaSemana, nomeDia, dataCurta, dataLonga,
 } from './rotina-tarefas.js';
+import { painelCaixa, telaCaixas } from './caixa.js';
 
 const BUCKET = 'rotina';
 const LIMITE_MB = 20;
@@ -93,6 +95,20 @@ function itemTarefa({ ctx, o, exec, aoMudar, atrasada, mostrarRef = true }) {
   });
 
   function montarPainel() {
+    // Fechar o caixa: a tela de fechamento no lugar de "Marcar como feita" (fechar marca a tarefa).
+    if (t.id === 'fechar-caixa' && exec?.status !== 'nao_se_aplica') {
+      painel.append(el('details', { class: 'rt-passos-det' }, el('summary', {}, 'Passo a passo'),
+        el('ol', { class: 'rt-passos' }, t.passos.map((p) => el('li', {}, p)))));
+      const lugar = el('div');
+      painel.append(lugar);
+      painelCaixa({ ctx, dia: o.referencia, aoMudar }).then((c) => lugar.append(c));
+      if (!feita) {
+        painel.append(el('details', { class: 'rt-passos-det rt-na-det' },
+          el('summary', {}, 'A loja não abriu neste dia?'),
+          formularioConclusao({ ctx, tarefa: t, referencia: o.referencia, aoMudar, soNaoSeAplica: true })));
+      }
+      return;
+    }
     painel.append(el('ol', { class: 'rt-passos' }, t.passos.map((p) => el('li', {}, p))));
     if (t.aba) {
       painel.append(el('a', { class: 'btn-sec rt-atalho', href: '#' + t.aba[0] }, t.aba[1]));
@@ -124,12 +140,12 @@ function itemTarefa({ ctx, o, exec, aoMudar, atrasada, mostrarRef = true }) {
 }
 
 // Observação + anexos + "Marcar como feita" / "Não se aplica". Também usado nas tarefas "quando acontecer".
-function formularioConclusao({ ctx, tarefa, referencia, aoMudar, sobDemanda = false }) {
+function formularioConclusao({ ctx, tarefa, referencia, aoMudar, sobDemanda = false, soNaoSeAplica = false }) {
   const unidade = ctx.unidade.codigo;
   const dataEntrada = sobDemanda && el('input', { class: 'form-input', type: 'date', value: hoje(), max: hoje() });
   const obs = el('textarea', {
     class: 'form-input rt-textarea', rows: 3, maxLength: 2000,
-    placeholder: sobDemanda ? 'O que aconteceu (nomes, dias, valores)' : 'Observação (opcional; obrigatória em "Não se aplica")',
+    placeholder: sobDemanda ? 'O que aconteceu (nomes, dias, valores)' : soNaoSeAplica ? 'Por que não houve caixa (ex.: loja fechada no feriado)' : 'Observação (opcional; obrigatória em "Não se aplica")',
   });
   const arquivos = el('input', { class: 'form-input', type: 'file', multiple: true, accept: 'application/pdf,image/*' });
   const situacao = el('p', { class: 'form-situacao', role: 'status' });
@@ -172,7 +188,7 @@ function formularioConclusao({ ctx, tarefa, referencia, aoMudar, sobDemanda = fa
     dataEntrada && el('label', { class: 'form-label' }, 'Data', dataEntrada),
     el('label', { class: 'form-label' }, sobDemanda ? 'O que aconteceu' : 'Observação', obs),
     el('label', { class: 'form-label' }, 'Anexos (PDF ou foto, até 20 MB cada)', arquivos),
-    el('div', { class: 'rt-botoes' }, botaoFeita, botaoNA),
+    el('div', { class: 'rt-botoes' }, !soNaoSeAplica && botaoFeita, botaoNA),
     situacao);
 }
 
@@ -336,7 +352,7 @@ function telaManual(alvo) {
 }
 
 // ---------- Aba ----------
-const PARTES = [['hoje', 'Hoje'], ['historico', 'Histórico'], ['manual', 'Todas as tarefas']];
+const PARTES = [['hoje', 'Hoje'], ['caixas', 'Caixas'], ['historico', 'Histórico'], ['manual', 'Todas as tarefas']];
 
 export function telaRotina(conteudo, ctx, parte = 'hoje') {
   const alvo = el('div');
@@ -345,6 +361,7 @@ export function telaRotina(conteudo, ctx, parte = 'hoje') {
     botoes.forEach((b) => b.classList.toggle('active', b.dataset.sub === p));
     alvo.replaceChildren();
     if (p === 'hoje') telaHoje(alvo, ctx, () => desenhar('hoje'));
+    else if (p === 'caixas') telaCaixas(alvo, ctx);
     else if (p === 'historico') telaHistorico(alvo, ctx);
     else telaManual(alvo);
   };

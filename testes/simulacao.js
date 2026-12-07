@@ -47,6 +47,15 @@ const T = {
   rotina_execucoes: [
     { id: 'r1', unidade: UN, tarefa: 'fechar-caixa', referencia: ONTEM, sob_demanda: false, status: 'feita', observacao: 'Sobrou R$ 1,19.', arquivos: [{ caminho: 'x/caixa.pdf', nome: 'caixa.pdf' }], feita_por: 'p2', feita_por_nome: 'Assistente Teste', feita_em: HOJE + 'T12:10:00Z' },
     { id: 'r2', unidade: UN, tarefa: 'consumos', referencia: ONTEM, sob_demanda: false, status: 'nao_se_aplica', observacao: 'Loja fechada.', arquivos: [], feita_por: 'p2', feita_por_nome: 'Assistente Teste', feita_em: HOJE + 'T12:20:00Z' }], unidades: R.u, pessoa_unidades: R.v, links_importantes: [],
+  // Fechamento do caixa: vendas do dia com as formas de pagamento e dois fechamentos do mês.
+  saipos_vendas: [
+    { total: 120, cancelada: false, canal_original: 'iFood', pagamentos: [{ tipo: 'Pagamento Online Ifood', valor: 100 }, { tipo: 'Voucher Parceiro Desconto', valor: 20 }] },
+    { total: 80, cancelada: false, canal_original: null, pagamentos: [{ tipo: 'Dinheiro', valor: 50 }, { tipo: 'TEF Débito', valor: 30 }] },
+    { total: 45.5, cancelada: false, canal_original: 'iFood', pagamentos: [{ tipo: 'Pagamento não cadastrado', valor: 45.5 }] },
+    { total: 60, cancelada: true, canal_original: 'Liga', pagamentos: [{ tipo: 'Crédito', valor: 60 }] }],
+  caixa_fechamentos: [
+    { dia: ONTEM, status: 'fechado', resultado: -12.4, fechado_por_nome: 'Assistente Teste', atualizado_por_nome: 'Assistente Teste' },
+    { dia: MES, status: 'rascunho', resultado: 0, fechado_por_nome: null, atualizado_por_nome: 'Assistente Teste' }],
   etiqueta_insumos: [{ id: 'a', nome: 'Descarte', categoria: 'Outros', metodos: [] }, { id: 'b', nome: 'Nutella', categoria: 'Doces', metodos: [{ metodo: 'ambiente', dias: 90 }] }],
   etiqueta_historico: [
     { insumo: 'Descarte', metodo: null, validade: null, manipulado_em: '2026-10-25T20:00:00Z', criado_em: '2026-10-25T20:00:00Z', responsavel: 'Fulano', copias: 1 },
@@ -88,11 +97,19 @@ const registrar = (id, nome) => {
 for (const b of [...document.querySelectorAll('nav.tabs button')]) {
   location.hash = b.dataset.aba;
   await new Promise((r) => setTimeout(r, 700));
+  // Rotina: abre o "Fechar o caixa" (e, na parte Caixas, o 1º dia) para a tela do fechamento entrar na conferência.
+  const abrirCaixa = async () => {
+    for (const c of document.querySelectorAll('.conteudo .rt-cabeca')) if (c.textContent.includes('Fechar o caixa')) c.click();
+    document.querySelector('.conteudo .cx-dia > summary')?.click();
+    await new Promise((r) => setTimeout(r, 400));
+  };
+  await abrirCaixa();
   registrar(b.dataset.aba, b.textContent);
   // Partes dentro da aba (Etiquetas: Imprimir, Impressões, Insumos): entram como "aba:parte".
   for (const sub of [...document.querySelectorAll('.conteudo .et-subtabs button')].slice(1)) {
     sub.click();
     await new Promise((r) => setTimeout(r, 500));
+    await abrirCaixa();
     registrar(`${b.dataset.aba}:${sub.dataset.sub}`, `${b.textContent} › ${sub.textContent}`);
   }
 }

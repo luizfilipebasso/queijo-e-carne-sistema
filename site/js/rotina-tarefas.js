@@ -17,11 +17,12 @@ export const TAREFAS = [
     titulo: 'Fechar o caixa', quando: 'Todo dia, o caixa do dia anterior. Na segunda, sexta, sábado e domingo.',
     passos: [
       'Pegar o PDF do caixa e as observações que a atendente mandou no grupo do fechamento.',
-      'Lançar na planilha de apoio: troco de abertura, faturamento da Saipos e reforço de caixa.',
+      'Abaixo, conferir o troco de abertura (vem do caixa anterior) e lançar o reforço de caixa. O faturamento vem da Saipos.',
+      'Lançar o dinheiro na gaveta e as retiradas e pagamentos.',
       'Conferir no portal de cada maquininha o total do dia (PagBank, Getnet, Vero/Banrisul, iFood e Stone), separando pelo horário da venda: depois da meia-noite ainda é o caixa do dia anterior.',
-      'Conferir os pedidos online no portal de cada plataforma: iFood, 99Food, Delivery Much e Alloy (Mercado Pago), e os vouchers das plataformas.',
-      'Lançar dinheiro na gaveta, retiradas e pagamentos, Pix por chave e fiado.',
-      'Ver o resultado: se faltou dinheiro, procurar o erro antes de fechar. A falta que ficar é dividida entre as atendentes (quebra de caixa).',
+      'Conferir no portal de cada plataforma os pedidos online e os vouchers (iFood, 99Food, Delivery Much, Alloy/Mercado Pago e Goomer), e lançar o Pix por chave e o fiado.',
+      'Cada linha mostra o que a Saipos registrou e a diferença. Os pagamentos "a conferir" (ex.: "Pagamento não cadastrado") aparecem como diferença em alguma linha: ache onde entraram.',
+      'Ver o resultado: se faltou dinheiro, procurar o erro antes de fechar. A falta que ficar é dividida entre as atendentes (quebra de caixa). Dá para salvar e continuar depois.',
     ],
   },
   {
