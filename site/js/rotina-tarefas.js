@@ -20,7 +20,7 @@ export const TAREFAS = [
       'Abaixo, conferir o troco de abertura (vem do caixa anterior) e lançar o reforço de caixa. O faturamento vem da Saipos.',
       'Lançar o dinheiro na gaveta e as retiradas e pagamentos.',
       'Conferir no portal de cada maquininha o total do dia (PagBank, Getnet, Vero/Banrisul, iFood e Stone), separando pelo horário da venda: depois da meia-noite ainda é o caixa do dia anterior.',
-      'Conferir no portal de cada plataforma os pedidos online e os vouchers (iFood, 99Food, Delivery Much, Alloy/Mercado Pago e Goomer), e lançar o Pix por chave e o fiado.',
+      'Conferir no portal de cada plataforma os pedidos online e os vouchers (iFood, 99Food, Delivery Much e Alloy/Mercado Pago; o Goomer online entra na Stone), e lançar o Pix por chave e o fiado.',
       'Cada linha mostra o que a Saipos registrou e a diferença. Os pagamentos "a conferir" (ex.: "Pagamento não cadastrado") aparecem como diferença em alguma linha: ache onde entraram.',
       'Ver o resultado: se faltou dinheiro, procurar o erro antes de fechar. A falta que ficar é dividida entre as atendentes (quebra de caixa). Dá para salvar e continuar depois.',
     ],

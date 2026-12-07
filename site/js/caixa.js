@@ -32,7 +32,7 @@ export const GRUPOS_SAIDA = [
     { id: 'gaveta', rotulo: 'Dinheiro na gaveta', dica: 'O que a atendente contou no fim do turno. Esperado = troco + reforço + dinheiro recebido (Saipos) − retiradas.' },
     { id: 'retiradas', rotulo: 'Retiradas e pagamentos', dica: 'Sangrias e pagamentos feitos com o dinheiro do caixa (estão no PDF e nas observações).' },
   ] },
-  { titulo: 'Maquininhas', saipos: 'maquininhas', dica: 'Total de cada portal no dia, separando pelo horário: venda depois da meia-noite ainda é deste caixa. Inclui Pix na maquininha e VA/VR.', linhas: [
+  { titulo: 'Maquininhas', saipos: 'maquininhas', dica: 'Total de cada portal no dia, separando pelo horário: venda depois da meia-noite ainda é deste caixa. Inclui Pix na maquininha, VA/VR e o Goomer online (cai na Stone).', linhas: [
     { id: 'pagbank', rotulo: 'PagBank' },
     { id: 'getnet', rotulo: 'Getnet' },
     { id: 'vero', rotulo: 'Vero (Banrisul)' },
@@ -46,7 +46,6 @@ export const GRUPOS_SAIDA = [
     { id: 'voucher_99', rotulo: 'Vouchers 99Food', saipos: 'voucher_99', dica: 'Descontos que o 99 paga.' },
     { id: 'online_dm', rotulo: 'Online Delivery Much', saipos: 'online_dm' },
     { id: 'online_alloy', rotulo: 'Online Alloy (Mercado Pago)', saipos: 'online_alloy' },
-    { id: 'online_goomer', rotulo: 'Online Goomer', saipos: 'online_goomer' },
   ] },
   { titulo: 'Outros', linhas: [
     { id: 'pix_chave', rotulo: 'Pix por chave', saipos: 'pix_chave', dica: 'Cliente que mandou Pix direto para a chave da loja.' },
@@ -70,7 +69,7 @@ export function classificar(tipo, canal) {
   if (t === 'pagamento online ifood') return c === 'ifood' ? 'online_ifood' : null;
   if (t.includes('delivery much')) return 'online_dm';
   if (t.includes('alloy') || (t === 'pago online' && c === 'liga')) return 'online_alloy';
-  if (t.includes('goomer')) return 'online_goomer';
+  if (t.includes('goomer')) return 'maquininhas'; // Goomer online cai na Stone (maquininhas do Goomer; dono, 07/12/2026)
   if (t === 'pix chave' || t.startsWith('pg chave')) return c.startsWith('delivery much') ? 'online_dm' : 'pix_chave';
   if (MAQUININHA.test(t)) return 'maquininhas';
   return null;
