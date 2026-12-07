@@ -139,8 +139,9 @@ function abasDe(ctx) {
     return [['etiquetas', 'Etiquetas'], ['indicadores', 'Desempenho'], ['links', 'Links importantes']];
   }
   if (ctx.papel === 'funcionario') return [['indicadores', 'Desempenho'], ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
-  // Assistente administrativo (dono, 03/12/2026): a Rotina é a aba principal; faz os lançamentos da unidade.
-  if (ctx.papel === 'administrativo') return [['rotina', 'Rotina'], ['painel', 'Painel'], ['indicadores', 'Desempenho'], ['lancamentos', 'Lançamentos'], ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
+  // Assistente administrativo (dono, 03/12/2026): a Rotina é a aba principal.
+  // Desde 07/12/2026 (dono): só Rotina, Painel, Comparar (se tiver mais de uma unidade) e Links importantes.
+  if (ctx.papel === 'administrativo') return [['rotina', 'Rotina'], ['painel', 'Painel'], ...comparar, ['links', 'Links importantes']];
   // Etiquetas: liberada também para dono e gerente (dono, 08/10/2026).
   // Links importantes também para dono e gerente: são eles que enviam os PDFs (dono, 15/10/2026).
   const abas = [['painel', 'Painel'], ['indicadores', 'Desempenho'], ...comparar, ['lancamentos', 'Lançamentos'], ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
@@ -270,7 +271,7 @@ async function iniciar() {
     vinculo,
     papel: eu.eh_dono ? 'dono' : vinculo.papel,
     mes: lerMesSalvo(),
-    unidadesEquipe: unidades.filter((u) => eu.eh_dono || vinculos.some((v) => v.unidade === u.codigo && v.papel === 'gerente')),
+    unidadesEquipe: unidades.filter((u) => eu.eh_dono || vinculos.some((v) => v.unidade === u.codigo && ['gerente', 'administrativo'].includes(v.papel))),
   };
 
   // Dono vendo como um setor: a tela se comporta como a de um funcionário confirmado daquele setor.
