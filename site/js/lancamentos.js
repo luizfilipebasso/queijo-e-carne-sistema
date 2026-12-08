@@ -284,7 +284,7 @@ export async function telaLancamentos(conteudo, ctx) {
       historico));
   for (const f of [erros, notas, cmv, nutri]) { f.carregar(); f.carregarRecentes(); }
   // A Rotina do administrativo (tarefas e fechamentos do caixa) também grava em "alteracoes"; o histórico dela fica na própria aba Rotina.
-  supabase.from('alteracoes').select('*').eq('unidade', unidade).not('tabela', 'in', '(rotina_execucoes,caixa_fechamentos)')
+  supabase.from('alteracoes').select('*').eq('unidade', unidade).not('tabela', 'in', '(rotina_execucoes,caixa_fechamentos,ferias)')
     .order('em', { ascending: false }).limit(20)
     .then(({ data }) => historico.replaceChildren(...(data?.length
       ? data.map(linhaHistorico)

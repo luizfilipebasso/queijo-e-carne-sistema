@@ -56,6 +56,12 @@ const T = {
   caixa_fechamentos: [
     { dia: ONTEM, status: 'fechado', resultado: -12.4, fechado_por_nome: 'Assistente Teste', atualizado_por_nome: 'Assistente Teste' },
     { dia: MES, status: 'rascunho', resultado: 0, fechado_por_nome: null, atualizado_por_nome: 'Assistente Teste' }],
+  // Quebra de caixa: atendentes inventadas (uma no primeiro mês) e férias.
+  atendentes: [
+    { pessoa_id: 'a1', papel: 'funcionario', setor: 'atendimento', ativo: true, data_inicio: '2026-10-08', data_fim: null, pessoas: { nome: 'Atendente Um', ativo: true } },
+    { pessoa_id: 'a2', papel: 'funcionario', setor: 'atendimento', ativo: true, data_inicio: '2026-10-08', data_fim: null, pessoas: { nome: 'Atendente Dois', ativo: true } },
+    { pessoa_id: 'a3', papel: 'funcionario', setor: 'atendimento', ativo: true, data_inicio: MES, data_fim: null, pessoas: { nome: 'Atendente Nova', ativo: true } }],
+  ferias: [{ id: 1, pessoa_id: 'a2', inicio: MES, fim: MES.slice(0, 8) + '03' }],
   etiqueta_insumos: [{ id: 'a', nome: 'Descarte', categoria: 'Outros', metodos: [] }, { id: 'b', nome: 'Nutella', categoria: 'Doces', metodos: [{ metodo: 'ambiente', dias: 90 }] }],
   etiqueta_historico: [
     { insumo: 'Descarte', metodo: null, validade: null, manipulado_em: '2026-10-25T20:00:00Z', criado_em: '2026-10-25T20:00:00Z', responsavel: 'Fulano', copias: 1 },
@@ -74,8 +80,9 @@ const { supabase } = await import('/js/supabase.js');
 supabase.auth.getSession = async () => ({ data: { session: { user: { id: 'u1' } } } });
 supabase.rpc = async (n) => ({ data: { painel_mes: painel, indicadores_mes: ind, comparativo_mes: comp, avisos }[n] ?? null, error: null });
 supabase.from = (t) => {
-  const r = T[t] ?? [];
-  const p = new Proxy({}, { get: (o, k) => (k === 'then' ? (res) => res({ data: r, error: null }) : k === 'maybeSingle' || k === 'single' ? async () => ({ data: t === 'pessoas' ? r[0] : null, error: null }) : () => p) });
+  let r = T[t] ?? [];
+  const p = new Proxy({}, { get: (o, k) => (k === 'then' ? (res) => res({ data: r, error: null }) : k === 'maybeSingle' || k === 'single' ? async () => ({ data: t === 'pessoas' ? r[0] : null, error: null })
+    : k === 'eq' ? (c, v) => { if (t === 'pessoa_unidades' && c === 'setor' && v === 'atendimento') r = T.atendentes; return p; } : () => p) });
   return p;
 };
 location.hash = '';

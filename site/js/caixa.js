@@ -5,6 +5,7 @@
 // Grava em caixa_fechamentos (rascunho ou fechado). Fechar marca a tarefa da Rotina sozinho (banco).
 import { supabase } from './supabase.js';
 import { el, avisar, primeiroNome } from './util.js';
+import { blocoQuebra } from './quebra.js';
 import { somarDias, nomeDia, dataCurta, dataLonga, hoje } from './rotina-tarefas.js';
 
 // ---------- Dinheiro ----------
@@ -110,6 +111,9 @@ export function calcular(valores) {
   return { entradas, saidas, resultado: centavos(saidas - entradas) };
 }
 
+// Sobra acima disso pede conferência (regra do dono, 02/12/2026). Sobra não abate falta.
+const SOBRA_ALERTA = 20;
+
 const textoResultado = (r) => (r < 0 ? `Faltou ${brl(-r)}` : r > 0 ? `Sobrou ${brl(r)}` : 'Fechou certinho');
 const classeResultado = (r) => (r < 0 ? 'cx-falta' : r > 0 ? 'cx-sobra' : 'cx-ok');
 
@@ -182,7 +186,8 @@ function formulario({ ctx, dia, dados, recarregar }) {
     totalEl.replaceChildren(
       el('div', { class: 'cx-total-conta' },
         el('span', {}, `Entradas ${brl(entradas)}`), el('span', {}, `Saídas ${brl(saidas)}`)),
-      el('p', { class: 'cx-total-res' }, textoResultado(resultado)));
+      el('p', { class: 'cx-total-res' }, textoResultado(resultado)),
+      resultado > SOBRA_ALERTA && el('p', { class: 'cx-total-aviso' }, `Sobra acima de ${brl(SOBRA_ALERTA)}: confira os valores digitados antes de fechar. Sobra não abate falta.`));
   };
 
   const campo = (l, saiposDe) => {
@@ -252,6 +257,7 @@ function formulario({ ctx, dia, dados, recarregar }) {
     if (status === 'fechado') {
       const vazios = [...ENTRADAS, ...LINHAS_SAIDA].filter((l) => !l.fixo && (valores[l.id] === null || valores[l.id] === undefined));
       if (vazios.length && !confirm(`Ficaram em branco: ${vazios.map((l) => l.rotulo).join(', ')}. Elas contam como zero. Fechar assim mesmo?`)) return;
+      if (conta.resultado > SOBRA_ALERTA && !confirm(`${textoResultado(conta.resultado)}, acima de ${brl(SOBRA_ALERTA)}. Confira os valores digitados. Fechar assim mesmo?`)) return;
       if (conta.resultado < 0 && !confirm(`${textoResultado(conta.resultado)}. Fechar assim mesmo? A falta entra na quebra de caixa do mês.`)) return;
     }
     const limpos = Object.fromEntries(Object.entries(valores).filter(([, v]) => v !== null && v !== undefined));
@@ -357,11 +363,13 @@ export function telaCaixas(alvo, ctx) {
     const faltas = centavos(fechados.filter((x) => x.resultado < 0).reduce((s, x) => s - Number(x.resultado), 0));
     const dias = [];
     for (let d = fim; d >= inicio; d = somarDias(d, -1)) dias.push(d);
+    const quebra = await blocoQuebra({ ctx, mes, fechados, diasSemFechar: dias.length - fechados.length, aoMudar: carregar });
 
     corpo.replaceChildren(
       el('div', { class: 'cx-mes-resumo' },
         el('p', {}, el('strong', {}, `${fechados.length}`), ` de ${dias.length} ${dias.length === 1 ? 'caixa fechado' : 'caixas fechados'}`),
         el('p', { class: faltas > 0 ? 'cx-falta-txt' : '' }, 'Faltas no mês: ', el('strong', {}, brl(faltas)))),
+      quebra,
       dias.length
         ? el('div', { class: 'cx-lista' }, dias.map((d) => {
           const x = porDia.get(d);
