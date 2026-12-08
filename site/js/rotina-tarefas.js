@@ -26,14 +26,15 @@ export const TAREFAS = [
     ],
   },
   {
-    id: 'lancar-erros', regra: 'caixa', grupo: 'Todo dia', aba: ['lancamentos', 'Abrir Lançamentos'],
-    titulo: 'Lançar os erros do dia', quando: 'Todo dia, junto com o caixa. Dia sem erro também se lança, com zero.',
+    id: 'lancar-erros', regra: 'caixa', grupo: 'Todo dia',
+    titulo: 'Lançar os erros do dia', quando: 'Todo dia, dentro do "Fechar o caixa". Fica feita sozinha ao fechar o caixa com os erros (ou com "Nenhum erro neste dia").',
     passos: [
-      'Ler os erros da cozinha e do atendimento nas observações do fechamento.',
+      'No "Fechar o caixa", enviar o PDF do fechamento da Saipos: o sistema lê os erros descritos e preenche a lista.',
+      'Conferir cada erro: setor (Cozinha ou Atendimento), o que aconteceu e o custo. Corrigir ou incluir o que faltar.',
       'Calcular o custo de cada erro: preço de venda dos itens refeitos + o valor pago ao motoboy pela entrega extra (tabela de bairros).',
       'Conferir se as "teles a mais" batem com os erros que tiveram reenvio.',
       'Se o cliente ficou com crédito para o próximo pedido, o custo entra hoje. Anotar o crédito na observação desta tarefa.',
-      'Lançar em Lançamentos › Erros do dia.',
+      'Fechar o caixa: os totais vão sozinhos para Lançamentos › Erros do dia. Dia sem erro: marcar "Nenhum erro neste dia".',
     ],
   },
   {

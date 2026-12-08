@@ -6,6 +6,7 @@
 import { supabase } from './supabase.js';
 import { el, avisar, primeiroNome } from './util.js';
 import { blocoQuebra } from './quebra.js';
+import { blocoErros, resumoErros } from './caixa-erros.js';
 import { somarDias, nomeDia, dataCurta, dataLonga, hoje } from './rotina-tarefas.js';
 
 // ---------- Dinheiro ----------
@@ -119,14 +120,15 @@ const classeResultado = (r) => (r < 0 ? 'cx-falta' : r > 0 ? 'cx-sobra' : 'cx-ok
 
 // ---------- Dados ----------
 async function carregarDia(unidade, dia) {
-  const [vendas, fech, anterior] = await Promise.all([
+  const [vendas, fech, anterior, erros] = await Promise.all([
     supabase.from('saipos_vendas').select('total, cancelada, canal_original, pagamentos').eq('unidade', unidade).eq('data', dia),
     supabase.from('caixa_fechamentos').select('*').eq('unidade', unidade).eq('dia', dia).maybeSingle(),
     supabase.from('caixa_fechamentos').select('valores').eq('unidade', unidade).eq('dia', somarDias(dia, -1)).maybeSingle(),
+    supabase.from('erros_diarios').select('erros_cozinha, custo_cozinha, erros_atendimento, custo_atendimento').eq('unidade', unidade).eq('data', dia).maybeSingle(),
   ]);
-  const erro = vendas.error || fech.error || anterior.error;
+  const erro = vendas.error || fech.error || anterior.error || erros.error;
   if (erro) throw new Error(erro.message);
-  return { saipos: resumirSaipos(vendas.data ?? []), fechamento: fech.data, trocoAnterior: anterior.data?.valores?.gaveta ?? null };
+  return { saipos: resumirSaipos(vendas.data ?? []), fechamento: fech.data, trocoAnterior: anterior.data?.valores?.gaveta ?? null, errosLancados: erros.data };
 }
 
 // ---------- Painel de um dia ----------
@@ -162,7 +164,7 @@ function linhaComparacao(saiposValor, conferido, rotulo = 'Saipos') {
 }
 
 function formulario({ ctx, dia, dados, recarregar }) {
-  const { saipos, fechamento, trocoAnterior } = dados;
+  const { saipos, fechamento, trocoAnterior, errosLancados } = dados;
   const unidade = ctx.unidade.codigo;
   const valores = { ...(fechamento?.valores ?? {}) };
   if (!fechamento && trocoAnterior !== null) valores.troco = trocoAnterior;
@@ -187,7 +189,7 @@ function formulario({ ctx, dia, dados, recarregar }) {
       el('div', { class: 'cx-total-conta' },
         el('span', {}, `Entradas ${brl(entradas)}`), el('span', {}, `Saídas ${brl(saidas)}`)),
       el('p', { class: 'cx-total-res' }, textoResultado(resultado)),
-      resultado > SOBRA_ALERTA && el('p', { class: 'cx-total-aviso' }, `Sobra acima de ${brl(SOBRA_ALERTA)}: confira os valores digitados antes de fechar. Sobra não abate falta.`));
+      resultado > SOBRA_ALERTA ? el('p', { class: 'cx-total-aviso' }, `Sobra acima de ${brl(SOBRA_ALERTA)}: confira os valores digitados antes de fechar. Sobra não abate falta.`) : '');
   };
 
   const campo = (l, saiposDe) => {
@@ -244,6 +246,8 @@ function formulario({ ctx, dia, dados, recarregar }) {
     el('ul', { class: 'cx-conferir-lista' }, saipos.conferir.map((x) =>
       el('li', {}, el('span', {}, x.nome, el('span', { class: 'cx-dica' }, ` ${x.vendas} ${x.vendas === 1 ? 'pagamento' : 'pagamentos'}`)), el('span', { class: 'cx-num' }, brl(x.valor))))));
 
+  const blocoDeErros = blocoErros({ ctx, dia, valores, lancado: !valores.erros && !valores.sem_erros ? errosLancados : null });
+
   const obs = el('textarea', { class: 'form-input rt-textarea', rows: 3, maxLength: 2000, placeholder: 'O que a atendente explicou, o que foi achado na conferência…' }, fechamento?.observacao ?? '');
   const situacao = el('p', { class: 'form-situacao', role: 'status' });
   const botaoRascunho = el('button', { type: 'button', class: 'btn-sec' }, 'Salvar e continuar depois');
@@ -253,6 +257,13 @@ function formulario({ ctx, dia, dados, recarregar }) {
     ler();
     const invalido = Object.entries(entradasInputs).find(([, inp]) => Number.isNaN(lerValor(inp.value)));
     if (invalido) { invalido[1].focus(); return avisar('Valor inválido. Use só números, ex.: 1.234,56', 'erro'); }
+    const lidos = blocoDeErros.obter();
+    if (lidos.problema) return avisar(lidos.problema, 'erro');
+    delete valores.erros; delete valores.sem_erros; delete valores.pdf;
+    if (lidos.erros.length || lidos.semErros) valores.erros = lidos.erros;
+    if (lidos.semErros) valores.sem_erros = true;
+    if (lidos.pdf) valores.pdf = lidos.pdf;
+    if (status === 'fechado' && !valores.erros) return avisar('Inclua os erros do dia ou marque "Nenhum erro neste dia".', 'erro');
     const conta = calcular(valores);
     if (status === 'fechado') {
       const vazios = [...ENTRADAS, ...LINHAS_SAIDA].filter((l) => !l.fixo && (valores[l.id] === null || valores[l.id] === undefined));
@@ -288,6 +299,7 @@ function formulario({ ctx, dia, dados, recarregar }) {
     fechamento && el('p', { class: 'cx-meta' }, `Rascunho salvo por ${primeiroNome(fechamento.atualizado_por_nome) || '—'} em ${new Date(fechamento.atualizado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.`),
     el('div', { class: 'cx-colunas' }, el('div', {}, blocoEntradas, blocosSaida.slice(0, 1)), el('div', {}, blocosSaida.slice(1))),
     aConferir,
+    blocoDeErros.elemento,
     totalEl,
     el('label', { class: 'form-label' }, 'Observação', obs),
     el('div', { class: 'rt-botoes' }, botaoFechar, botaoRascunho),
@@ -336,6 +348,7 @@ function resumoFechado({ ctx, dia, dados, recarregar }) {
           el('p', { class: 'cx-res-titulo' }, 'A conferir (Saipos)'),
           ...s.conferir.map((x) => el('div', { class: 'cx-res-linha' }, el('span', {}, x.nome), el('span', { class: 'cx-num' }, brl(x.valor)))),
         ] : []))),
+    resumoErros(v),
     f.observacao && el('p', { class: 'rt-obs' }, f.observacao),
     reabrir && el('div', { class: 'rt-botoes' }, reabrir));
 }
