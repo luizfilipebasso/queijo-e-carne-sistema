@@ -273,9 +273,25 @@ function formulario({ ctx, dia, dados, recarregar }) {
 
   const blocoDeErros = blocoErros({ valores, lancado: !valores.erros && !valores.sem_erros ? errosLancados : null });
 
+  // Entregadores: o valor do caixa do PDF tem de bater com o anotado nas observações (dono, 08/12/2026).
+  const confEnt = el('p', { class: 'ce-lancado', hidden: true });
+  const entNaoBate = () => {
+    const c = valores.entregadores_pdf;
+    return c && Math.abs(Number(c.caixa) - Number(c.obs)) >= 0.01;
+  };
+  const desenharConfEnt = () => {
+    const c = valores.entregadores_pdf;
+    confEnt.hidden = !c;
+    if (!c) return;
+    confEnt.classList.toggle('ce-nao-bate', entNaoBate());
+    confEnt.textContent = `Entregadores no PDF: ${brl(c.caixa)} no caixa · ${brl(c.obs)} nas observações. `
+      + (entNaoBate() ? `Não batem (diferença de ${brl(Math.abs(c.caixa - c.obs))}): confira com a atendente.` : 'Batem.');
+  };
+  desenharConfEnt();
   const blocoDre = el('fieldset', { class: 'cx-bloco' }, el('legend', {}, 'Custos do dia (para o DRE)'),
     el('p', { class: 'cx-dica cx-dica-grupo' }, 'Não entram na conta do caixa: ficam guardados para o resultado do mês.'),
-    CUSTOS_DRE.map((l) => campo(l, null)));
+    CUSTOS_DRE.map((l) => campo(l, null)),
+    confEnt);
 
   const pdf = blocoPdf({
     ctx, dia, valores,
@@ -290,6 +306,9 @@ function formulario({ ctx, dia, dados, recarregar }) {
         const n = data?.[l.id];
         entradasInputs[l.id].value = n === null || n === undefined ? '' : escrever(n);
       }
+      if (data && typeof data.entregadores_caixa === 'number') valores.entregadores_pdf = { caixa: data.entregadores_caixa, obs: data.entregadores_obs ?? 0 };
+      else delete valores.entregadores_pdf;
+      desenharConfEnt();
       atualizar();
       const partes = [
         `${achados.length} ${achados.length === 1 ? 'erro' : 'erros'}`,
@@ -324,6 +343,7 @@ function formulario({ ctx, dia, dados, recarregar }) {
     if (status === 'fechado') {
       const vazios = [...ENTRADAS, ...LINHAS_SAIDA.filter((l) => !l.lista), ...CUSTOS_DRE].filter((l) => !l.fixo && (valores[l.id] === null || valores[l.id] === undefined));
       if (vazios.length && !confirm(`Ficaram em branco: ${vazios.map((l) => l.rotulo).join(', ')}. Elas contam como zero. Fechar assim mesmo?`)) return;
+      if (entNaoBate() && !confirm('O valor dos entregadores no caixa do PDF não bate com o anotado nas observações. Fechar assim mesmo?')) return;
       if (conta.resultado > SOBRA_ALERTA && !confirm(`${textoResultado(conta.resultado)}, acima de ${brl(SOBRA_ALERTA)}. Confira os valores digitados. Fechar assim mesmo?`)) return;
       if (conta.resultado < 0 && !confirm(`${textoResultado(conta.resultado)}. Fechar assim mesmo? A falta entra na quebra de caixa do mês.`)) return;
     }
@@ -410,6 +430,7 @@ function resumoFechado({ ctx, dia, dados, recarregar }) {
         ] : []),
         el('p', { class: 'cx-res-titulo' }, 'Custos do dia (para o DRE)'),
         ...CUSTOS_DRE.map((l) => linha(l.rotulo, v[l.id])),
+        ...(v.entregadores_pdf ? [el('p', { class: 'cx-dica' }, `Entregadores no PDF: ${brl(v.entregadores_pdf.caixa)} no caixa · ${brl(v.entregadores_pdf.obs)} nas observações.`)] : []),
         ...(s.conferir?.length ? [
           el('p', { class: 'cx-res-titulo' }, 'A conferir (Saipos)'),
           ...s.conferir.map((x) => el('div', { class: 'cx-res-linha' }, el('span', {}, x.nome), el('span', { class: 'cx-num' }, brl(x.valor)))),

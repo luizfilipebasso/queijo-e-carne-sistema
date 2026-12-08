@@ -746,3 +746,4 @@ a.link-item:focus-visible, button.link-item:focus-visible { outline: 2px solid v
   .cx-mes { width: 100%; }
   .cx-dia > summary { flex-wrap: wrap; }
 }
+.ce-lancado.ce-nao-bate { color: var(--bad-ink); background: var(--bad-soft); }

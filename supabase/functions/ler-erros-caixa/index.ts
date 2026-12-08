@@ -43,7 +43,11 @@ a não ser que o nome esteja na lista de nomes que significam cofre (informada n
 Não conte como retirada o reforço/suprimento (dinheiro que entrou).
 
 3) FREES: total em reais pago a freelancers no dia (em dinheiro ou Pix), somando o que estiver no PDF. Se não houver, 0.
-4) ENTREGADORES: total em reais pago a entregadores/teles/motoboys no dia (em dinheiro ou Pix). Se não houver, 0.
+4) ENTREGADORES: o pago a entregadores/teles/motoboys no dia aparece em dois lugares do PDF; devolva os dois separados, sem misturar:
+- entregadores_caixa: o valor que aparece na parte do caixa (saídas/sangrias/pagamentos registrados no caixa da Saipos). Se não aparecer, 0.
+- entregadores_obs: a soma dos valores dos entregadores anotados pela equipe nas observações (ex.: lista de teles com o valor de cada um). Se não houver, 0.
+- entregadores: o total do dia; use o valor do caixa e, se ele não aparecer, o das observações.
+Se os dois não baterem, diga em "observacao" de onde vem a diferença, se der para ver (ex.: um entregador anotado só nas observações).
 Pagamentos de free e de entregador feitos com o dinheiro do caixa entram nas retiradas E nesses totais.
 
 Use "observacao" só para avisar algo importante para quem confere (ex.: "o PDF não tem observações"); senão deixe vazio.
@@ -85,9 +89,11 @@ const FORMATO = {
       },
       frees: { type: 'number' },
       entregadores: { type: 'number' },
+      entregadores_caixa: { type: 'number' },
+      entregadores_obs: { type: 'number' },
       observacao: { type: 'string' },
     },
-    required: ['erros', 'retiradas', 'frees', 'entregadores', 'observacao'],
+    required: ['erros', 'retiradas', 'frees', 'entregadores', 'entregadores_caixa', 'entregadores_obs', 'observacao'],
     additionalProperties: false,
   },
 };
@@ -143,7 +149,7 @@ Deno.serve(async (req) => {
     const saida = JSON.parse(texto) as {
       erros: { setor: string; descricao: string; valor: number; duvida: string }[];
       retiradas: { tipo: string; pessoa: string; descricao: string; valor: number; duvida: string }[];
-      frees: number; entregadores: number; observacao: string;
+      frees: number; entregadores: number; entregadores_caixa: number; entregadores_obs: number; observacao: string;
     };
     const reais = (v: unknown) => Math.max(0, Math.round(Number(v || 0) * 100) / 100);
     const erros = saida.erros.map((e) => ({
@@ -157,6 +163,7 @@ Deno.serve(async (req) => {
     console.log(JSON.stringify({ unidade, dia, erros: erros.length, retiradas: retiradas.length, entrada: r.usage.input_tokens, saida: r.usage.output_tokens }));
     return resposta({
       erros, retiradas, frees: reais(saida.frees), entregadores: reais(saida.entregadores),
+      entregadores_caixa: reais(saida.entregadores_caixa), entregadores_obs: reais(saida.entregadores_obs),
       observacao: saida.observacao.trim() || undefined,
     });
   } catch (e) {
