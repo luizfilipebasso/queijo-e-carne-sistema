@@ -16,7 +16,7 @@ export const TAREFAS = [
     id: 'fechar-caixa', regra: 'caixa', grupo: 'Todo dia',
     titulo: 'Fechar o caixa', quando: 'Todo dia, o caixa do dia anterior. Na segunda, sexta, sábado e domingo.',
     passos: [
-      'Pegar o PDF do caixa e as observações que a atendente mandou no grupo do fechamento.',
+      'Primeiro, enviar o PDF do fechamento da Saipos no topo da tela: com ele o sistema preenche os erros, as retiradas, os frees e os entregadores.',
       'Abaixo, conferir o troco de abertura (vem do caixa anterior) e lançar o reforço de caixa. O faturamento vem da Saipos.',
       'Lançar o dinheiro na gaveta e as retiradas e pagamentos.',
       'Conferir no portal de cada maquininha o total do dia (PagBank, Getnet, Vero/Banrisul, iFood e Stone), separando pelo horário da venda: depois da meia-noite ainda é o caixa do dia anterior.',
@@ -29,7 +29,7 @@ export const TAREFAS = [
     id: 'lancar-erros', regra: 'caixa', grupo: 'Todo dia',
     titulo: 'Lançar os erros do dia', quando: 'Todo dia, dentro do "Fechar o caixa". Fica feita sozinha ao fechar o caixa com os erros (ou com "Nenhum erro neste dia").',
     passos: [
-      'No "Fechar o caixa", enviar o PDF do fechamento da Saipos: o sistema lê os erros descritos e preenche a lista.',
+      'Os erros vêm do mesmo PDF enviado no topo do "Fechar o caixa" (não precisa enviar de novo).',
       'Conferir cada erro: setor (Cozinha ou Atendimento), o que aconteceu e o custo. Corrigir ou incluir o que faltar.',
       'Calcular o custo de cada erro: preço de venda dos itens refeitos + o valor pago ao motoboy pela entrega extra (tabela de bairros).',
       'Conferir se as "teles a mais" batem com os erros que tiveram reenvio.',

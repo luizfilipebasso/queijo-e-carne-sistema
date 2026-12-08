@@ -371,8 +371,8 @@ function formulario({ ctx, dia, dados, recarregar }) {
     : saipos.vendas === 0 && el('p', { class: 'aviso' }, 'Nenhuma venda da Saipos neste dia ainda. Se a loja abriu, a busca das 6h traz as vendas.');
 
   const form = el('form', { class: 'cx-form', onsubmit: (e) => { e.preventDefault(); salvar('fechado'); } },
-    avisoCarga,
     pdf.elemento,
+    avisoCarga,
     fechamento && el('p', { class: 'cx-meta' }, `Rascunho salvo por ${primeiroNome(fechamento.atualizado_por_nome) || '—'} em ${new Date(fechamento.atualizado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.`),
     el('div', { class: 'cx-colunas' }, el('div', {}, blocoEntradas, blocosSaida.slice(0, 1)), el('div', {}, blocosSaida.slice(1))),
     aConferir,
