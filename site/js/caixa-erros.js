@@ -31,14 +31,11 @@ const resumoTotais = (erros) => {
 };
 
 // Bloco editável. Devolve { elemento, obter } — obter() dá { erros, semErros, pdf } ou { problema }.
-export function blocoErros({ ctx, dia, valores, lancado }) {
-  const unidade = ctx.unidade.codigo;
-  let pdf = valores.pdf ?? null;
+export function blocoErros({ valores, lancado }) {
   const linhas = [];
   const lista = el('div', { class: 'ce-lista' });
   const totais = el('p', { class: 'ce-totais' });
   const semErros = el('input', { type: 'checkbox', checked: Boolean(valores.sem_erros) });
-  const situacao = el('p', { class: 'cx-dica', role: 'status' });
 
   const atualizarTotais = () => {
     const erros = linhas.map((l) => l.ler()).filter((e) => e);
@@ -79,14 +76,48 @@ export function blocoErros({ ctx, dia, valores, lancado }) {
   };
   (valores.erros ?? []).forEach((e) => novaLinha(e));
 
+  const elemento = el('fieldset', { class: 'cx-bloco ce' }, el('legend', {}, 'Erros do dia'),
+    el('p', { class: 'cx-dica cx-dica-grupo' }, 'Cada erro com setor, o que aconteceu e o custo. Ao fechar o caixa, os totais vão para Lançamentos › Erros do dia.'),
+    lancado && el('p', { class: 'ce-lancado' }, `Já lançado em Lançamentos para este dia: Cozinha ${lancado.erros_cozinha} (${brl(lancado.custo_cozinha)}) · Atendimento ${lancado.erros_atendimento} (${brl(lancado.custo_atendimento)}). Ao fechar o caixa, a lista abaixo substitui esses números.`),
+    lista,
+    el('button', { type: 'button', class: 'btn-link ce-incluir', onclick: () => novaLinha().foco() }, '+ Incluir um erro'),
+    totais,
+    el('label', { class: 'ce-sem' }, semErros, 'Nenhum erro neste dia'));
+
+  const obter = () => {
+    const erros = [];
+    for (const l of linhas) {
+      const e = l.ler();
+      if (!e) continue;
+      if (!e.setor) { l.foco(); return { problema: 'Escolha o setor de cada erro.' }; }
+      if (e.valor === null || Number.isNaN(e.valor) || e.valor < 0) { l.foco(); return { problema: 'Digite o custo de cada erro (use 0,00 se não teve custo).' }; }
+      erros.push(e);
+    }
+    return { erros, semErros: semErros.checked && !erros.length };
+  };
+  const preencher = (achados) => {
+    linhas.splice(0).forEach((l) => l.linha.remove());
+    achados.forEach((e) => novaLinha(e));
+    if (!achados.length) semErros.checked = true;
+    atualizarTotais();
+  };
+  return { elemento, obter, preencher, tem: () => linhas.some((l) => l.ler()) };
+}
+
+// PDF do fechamento da Saipos: envia e pede a leitura à IA (função ler-erros-caixa).
+// aoLer(resposta) recebe { erros, retiradas, frees, entregadores, observacao } e decide o que preencher.
+export function blocoPdf({ ctx, dia, valores, aoLer }) {
+  const unidade = ctx.unidade.codigo;
+  let pdf = valores.pdf ?? null;
+  const situacao = el('p', { class: 'cx-dica', role: 'status' });
   // PDF do fechamento da Saipos
   const nomePdf = el('span', { class: 'ce-pdf-nome' });
   const desenharPdf = () => { botaoLer.hidden = !pdf; nomePdf.replaceChildren(pdf
     ? el('button', { type: 'button', class: 'btn-link', onclick: () => abrir(pdf.caminho) }, pdf.nome)
     : 'Nenhum PDF enviado.'); };
   const arquivo = el('input', { type: 'file', accept: 'application/pdf', class: 'ce-arquivo', 'aria-label': 'PDF do fechamento da Saipos' });
-  const botaoEnviar = el('button', { type: 'button', class: 'btn-sec' }, 'Enviar o PDF e ler os erros');
-  const botaoLer = el('button', { type: 'button', class: 'btn-link' }, 'Ler os erros de novo');
+  const botaoEnviar = el('button', { type: 'button', class: 'btn-sec' }, 'Enviar o PDF e ler');
+  const botaoLer = el('button', { type: 'button', class: 'btn-link' }, 'Ler de novo');
   desenharPdf();
 
   const ler = async () => {
@@ -96,16 +127,8 @@ export function blocoErros({ ctx, dia, valores, lancado }) {
     const { data, error } = await supabase.functions.invoke('ler-erros-caixa', { body: { unidade, dia, caminho: pdf.caminho } });
     botaoEnviar.disabled = false; botaoLer.disabled = false;
     const msg = error ? (await error.context?.json?.().catch(() => null))?.erro ?? error.message : data?.erro;
-    if (msg) { situacao.textContent = ''; return avisar('Não foi possível ler o PDF: ' + msg + ' Digite os erros abaixo.', 'erro'); }
-    const achados = data?.erros ?? [];
-    if (linhas.length && !confirm(`O PDF tem ${achados.length} ${achados.length === 1 ? 'erro' : 'erros'}. Trocar a lista atual por eles?`)) { situacao.textContent = ''; return; }
-    linhas.splice(0).forEach((l) => l.linha.remove());
-    achados.forEach((e) => novaLinha(e));
-    if (!achados.length) semErros.checked = true;
-    situacao.textContent = achados.length
-      ? `Encontrei ${achados.length} ${achados.length === 1 ? 'erro' : 'erros'} no PDF. Confira setor, descrição e valor antes de fechar.`
-      : 'Não encontrei erros descritos no PDF. Se houve algum, inclua abaixo.';
-    if (data?.observacao) situacao.textContent += ' ' + data.observacao;
+    if (msg) { situacao.textContent = ''; return avisar('Não foi possível ler o PDF: ' + msg + ' Preencha abaixo à mão.', 'erro'); }
+    situacao.textContent = aoLer(data) ?? '';
   };
   botaoLer.addEventListener('click', ler);
   botaoEnviar.addEventListener('click', () => arquivo.click());
@@ -126,28 +149,12 @@ export function blocoErros({ ctx, dia, valores, lancado }) {
     await ler();
   });
 
-  const elemento = el('fieldset', { class: 'cx-bloco ce' }, el('legend', {}, 'Erros do dia'),
-    el('p', { class: 'cx-dica cx-dica-grupo' }, 'Envie o PDF do fechamento da Saipos: o sistema lê os erros descritos na observação e preenche a lista. Confira cada um. Ao fechar o caixa, os totais vão para Lançamentos › Erros do dia.'),
-    lancado && el('p', { class: 'ce-lancado' }, `Já lançado em Lançamentos para este dia: Cozinha ${lancado.erros_cozinha} (${brl(lancado.custo_cozinha)}) · Atendimento ${lancado.erros_atendimento} (${brl(lancado.custo_atendimento)}). Ao fechar o caixa, a lista abaixo substitui esses números.`),
-    el('div', { class: 'ce-pdf' }, nomePdf, botaoEnviar, botaoLer, arquivo),
-    situacao,
-    lista,
-    el('button', { type: 'button', class: 'btn-link ce-incluir', onclick: () => novaLinha().foco() }, '+ Incluir um erro'),
-    totais,
-    el('label', { class: 'ce-sem' }, semErros, 'Nenhum erro neste dia'));
 
-  const obter = () => {
-    const erros = [];
-    for (const l of linhas) {
-      const e = l.ler();
-      if (!e) continue;
-      if (!e.setor) { l.foco(); return { problema: 'Escolha o setor de cada erro.' }; }
-      if (e.valor === null || Number.isNaN(e.valor) || e.valor < 0) { l.foco(); return { problema: 'Digite o custo de cada erro (use 0,00 se não teve custo).' }; }
-      erros.push(e);
-    }
-    return { erros, semErros: semErros.checked && !erros.length, pdf };
-  };
-  return { elemento, obter };
+  const elemento = el('fieldset', { class: 'cx-bloco ce' }, el('legend', {}, 'PDF do fechamento da Saipos'),
+    el('p', { class: 'cx-dica cx-dica-grupo' }, 'Envie o PDF: o sistema lê os erros, as retiradas, os frees e os entregadores e preenche o caixa. Confira tudo antes de fechar.'),
+    el('div', { class: 'ce-pdf' }, nomePdf, botaoEnviar, botaoLer, arquivo),
+    situacao);
+  return { elemento, obter: () => pdf };
 }
 
 // Lista só para ver (caixa fechado).

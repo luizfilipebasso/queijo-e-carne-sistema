@@ -6,7 +6,8 @@
 import { supabase } from './supabase.js';
 import { el, avisar, primeiroNome } from './util.js';
 import { blocoQuebra } from './quebra.js';
-import { blocoErros, resumoErros } from './caixa-erros.js';
+import { blocoErros, blocoPdf, resumoErros } from './caixa-erros.js';
+import { blocoRetiradas, NOME_TIPO } from './caixa-retiradas.js';
 import { somarDias, nomeDia, dataCurta, dataLonga, hoje } from './rotina-tarefas.js';
 
 // ---------- Dinheiro ----------
@@ -32,7 +33,7 @@ export const ENTRADAS = [
 export const GRUPOS_SAIDA = [
   { titulo: 'Dinheiro', linhas: [
     { id: 'gaveta', rotulo: 'Dinheiro na gaveta', dica: 'O que a atendente contou no fim do turno. Esperado = troco + reforço + dinheiro recebido (Saipos) − retiradas.' },
-    { id: 'retiradas', rotulo: 'Retiradas e pagamentos', dica: 'Sangrias e pagamentos feitos com o dinheiro do caixa (estão no PDF e nas observações).' },
+    { id: 'retiradas', rotulo: 'Retiradas', lista: true, dica: 'Cada dinheiro que saiu da gaveta: sangria para o cofre, vale, pagamento de free ou entregador, troco…' },
   ] },
   { titulo: 'Maquininhas', saipos: 'maquininhas', dica: 'Total de cada portal no dia, separando pelo horário: venda depois da meia-noite ainda é deste caixa. Inclui Pix na maquininha, VA/VR e o Goomer online (cai na Stone).', linhas: [
     { id: 'pagbank', rotulo: 'PagBank' },
@@ -55,6 +56,11 @@ export const GRUPOS_SAIDA = [
   ] },
 ];
 const LINHAS_SAIDA = GRUPOS_SAIDA.flatMap((g) => g.linhas);
+// Custos do dia para o DRE do dono (07/12/2026): não entram na conta do caixa.
+export const CUSTOS_DRE = [
+  { id: 'frees', rotulo: 'Frees', dica: 'Total pago aos freelancers neste dia (dinheiro e Pix).' },
+  { id: 'entregadores', rotulo: 'Entregadores', dica: 'Total pago aos entregadores (teles) neste dia (dinheiro e Pix).' },
+];
 
 // ---------- Saipos: forma de pagamento → linha do fechamento ----------
 const sem = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
@@ -120,15 +126,22 @@ const classeResultado = (r) => (r < 0 ? 'cx-falta' : r > 0 ? 'cx-sobra' : 'cx-ok
 
 // ---------- Dados ----------
 async function carregarDia(unidade, dia) {
-  const [vendas, fech, anterior, erros] = await Promise.all([
+  const [vendas, fech, anterior, erros, vinc] = await Promise.all([
     supabase.from('saipos_vendas').select('total, cancelada, canal_original, pagamentos').eq('unidade', unidade).eq('data', dia),
     supabase.from('caixa_fechamentos').select('*').eq('unidade', unidade).eq('dia', dia).maybeSingle(),
     supabase.from('caixa_fechamentos').select('valores').eq('unidade', unidade).eq('dia', somarDias(dia, -1)).maybeSingle(),
     supabase.from('erros_diarios').select('erros_cozinha, custo_cozinha, erros_atendimento, custo_atendimento').eq('unidade', unidade).eq('data', dia).maybeSingle(),
+    supabase.from('pessoa_unidades').select('pessoa_id, papel, ativo, pessoas(nome, ativo)').eq('unidade', unidade).eq('ativo', true),
   ]);
-  const erro = vendas.error || fech.error || anterior.error || erros.error;
+  const erro = vendas.error || fech.error || anterior.error || erros.error || vinc.error;
   if (erro) throw new Error(erro.message);
-  return { saipos: resumirSaipos(vendas.data ?? []), fechamento: fech.data, trocoAnterior: anterior.data?.valores?.gaveta ?? null, errosLancados: erros.data };
+  // Quem pode pegar vale: vínculo ativo na unidade (sem o dono).
+  const vistos = new Set();
+  const pessoas = (vinc.data ?? [])
+    .filter((v) => v.papel !== 'dono' && v.pessoas?.ativo !== false && v.pessoas?.nome && !vistos.has(v.pessoa_id) && vistos.add(v.pessoa_id))
+    .map((v) => ({ pessoa_id: v.pessoa_id, nome: v.pessoas.nome }))
+    .sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+  return { saipos: resumirSaipos(vendas.data ?? []), fechamento: fech.data, trocoAnterior: anterior.data?.valores?.gaveta ?? null, errosLancados: erros.data, pessoas };
 }
 
 // ---------- Painel de um dia ----------
@@ -164,7 +177,7 @@ function linhaComparacao(saiposValor, conferido, rotulo = 'Saipos') {
 }
 
 function formulario({ ctx, dia, dados, recarregar }) {
-  const { saipos, fechamento, trocoAnterior, errosLancados } = dados;
+  const { saipos, fechamento, trocoAnterior, errosLancados, pessoas } = dados;
   const unidade = ctx.unidade.codigo;
   const valores = { ...(fechamento?.valores ?? {}) };
   if (!fechamento && trocoAnterior !== null) valores.troco = trocoAnterior;
@@ -178,7 +191,9 @@ function formulario({ ctx, dia, dados, recarregar }) {
       valores[id] = Number.isNaN(n) ? null : n;
     }
     valores.faturamento = saipos.faturamento;
+    valores.retiradas = retiradas?.tem() ? retiradas.soma() : null;
   };
+  let retiradas = null;
   const totalEl = el('div', { class: 'cx-total' });
   const atualizar = () => {
     ler();
@@ -220,6 +235,16 @@ function formulario({ ctx, dia, dados, recarregar }) {
       : campo(l, null))));
 
   // Saídas
+  retiradas = blocoRetiradas({ valores, pessoas, lerValor, aoMudar: () => atualizar() });
+  const linhaRetiradas = (l) => {
+    const soma = el('span', { class: 'cx-fixo' });
+    atualizadores.push(() => { soma.textContent = brl(valores.retiradas ?? 0); });
+    return el('div', { class: 'cx-linha-lista' },
+      el('div', { class: 'cx-linha' },
+        el('span', { class: 'cx-rotulo' }, l.rotulo, el('span', { class: 'cx-dica' }, l.dica)),
+        soma),
+      retiradas.elemento);
+  };
   const esperadoGaveta = () => centavos((valores.troco ?? 0) + (valores.reforco ?? 0) + saipos.dinheiro - (valores.retiradas ?? 0));
   const blocosSaida = GRUPOS_SAIDA.map((g) => {
     const somaGrupo = el('p', { class: 'cx-grupo-soma' });
@@ -232,10 +257,10 @@ function formulario({ ctx, dia, dados, recarregar }) {
     }
     return el('fieldset', { class: 'cx-bloco' }, el('legend', {}, g.titulo),
       g.dica && el('p', { class: 'cx-dica cx-dica-grupo' }, g.dica),
-      g.linhas.map((l) => campo(l,
+      g.linhas.map((l) => (l.lista ? linhaRetiradas(l) : campo(l,
         l.id === 'gaveta' ? esperadoGaveta
           : l.saipos ? () => saipos[l.saipos]
-            : null)),
+            : null))),
       g.saipos && somaGrupo);
   });
 
@@ -246,7 +271,33 @@ function formulario({ ctx, dia, dados, recarregar }) {
     el('ul', { class: 'cx-conferir-lista' }, saipos.conferir.map((x) =>
       el('li', {}, el('span', {}, x.nome, el('span', { class: 'cx-dica' }, ` ${x.vendas} ${x.vendas === 1 ? 'pagamento' : 'pagamentos'}`)), el('span', { class: 'cx-num' }, brl(x.valor))))));
 
-  const blocoDeErros = blocoErros({ ctx, dia, valores, lancado: !valores.erros && !valores.sem_erros ? errosLancados : null });
+  const blocoDeErros = blocoErros({ valores, lancado: !valores.erros && !valores.sem_erros ? errosLancados : null });
+
+  const blocoDre = el('fieldset', { class: 'cx-bloco' }, el('legend', {}, 'Custos do dia (para o DRE)'),
+    el('p', { class: 'cx-dica cx-dica-grupo' }, 'Não entram na conta do caixa: ficam guardados para o resultado do mês.'),
+    CUSTOS_DRE.map((l) => campo(l, null)));
+
+  const pdf = blocoPdf({
+    ctx, dia, valores,
+    aoLer: (data) => {
+      const algo = blocoDeErros.tem() || retiradas.tem() || CUSTOS_DRE.some((l) => entradasInputs[l.id].value.trim());
+      if (algo && !confirm('Trocar os erros, as retiradas, os frees e os entregadores já preenchidos pelo que foi lido do PDF?')) return 'Nada foi trocado.';
+      const achados = data?.erros ?? [];
+      const tiradas = data?.retiradas ?? [];
+      blocoDeErros.preencher(achados);
+      retiradas.preencher(tiradas);
+      for (const l of CUSTOS_DRE) {
+        const n = data?.[l.id];
+        entradasInputs[l.id].value = n === null || n === undefined ? '' : escrever(n);
+      }
+      atualizar();
+      const partes = [
+        `${achados.length} ${achados.length === 1 ? 'erro' : 'erros'}`,
+        `${tiradas.length} ${tiradas.length === 1 ? 'retirada' : 'retiradas'}`,
+      ];
+      return `Li no PDF: ${partes.join(' e ')}. Confira tudo (os pontos em destaque principalmente) antes de fechar.${data?.observacao ? ' ' + data.observacao : ''}`;
+    },
+  });
 
   const obs = el('textarea', { class: 'form-input rt-textarea', rows: 3, maxLength: 2000, placeholder: 'O que a atendente explicou, o que foi achado na conferência…' }, fechamento?.observacao ?? '');
   const situacao = el('p', { class: 'form-situacao', role: 'status' });
@@ -257,16 +308,21 @@ function formulario({ ctx, dia, dados, recarregar }) {
     ler();
     const invalido = Object.entries(entradasInputs).find(([, inp]) => Number.isNaN(lerValor(inp.value)));
     if (invalido) { invalido[1].focus(); return avisar('Valor inválido. Use só números, ex.: 1.234,56', 'erro'); }
+    const tiradas = retiradas.obter();
+    if (tiradas.problema) return avisar(tiradas.problema, 'erro');
     const lidos = blocoDeErros.obter();
     if (lidos.problema) return avisar(lidos.problema, 'erro');
-    delete valores.erros; delete valores.sem_erros; delete valores.pdf;
+    delete valores.erros; delete valores.sem_erros; delete valores.pdf; delete valores.retiradas_lista;
     if (lidos.erros.length || lidos.semErros) valores.erros = lidos.erros;
     if (lidos.semErros) valores.sem_erros = true;
-    if (lidos.pdf) valores.pdf = lidos.pdf;
+    const arquivo = pdf.obter();
+    if (arquivo) valores.pdf = arquivo;
+    valores.retiradas_lista = tiradas.itens;
+    valores.retiradas = tiradas.itens.length ? retiradas.soma() : null;
     if (status === 'fechado' && !valores.erros) return avisar('Inclua os erros do dia ou marque "Nenhum erro neste dia".', 'erro');
     const conta = calcular(valores);
     if (status === 'fechado') {
-      const vazios = [...ENTRADAS, ...LINHAS_SAIDA].filter((l) => !l.fixo && (valores[l.id] === null || valores[l.id] === undefined));
+      const vazios = [...ENTRADAS, ...LINHAS_SAIDA.filter((l) => !l.lista), ...CUSTOS_DRE].filter((l) => !l.fixo && (valores[l.id] === null || valores[l.id] === undefined));
       if (vazios.length && !confirm(`Ficaram em branco: ${vazios.map((l) => l.rotulo).join(', ')}. Elas contam como zero. Fechar assim mesmo?`)) return;
       if (conta.resultado > SOBRA_ALERTA && !confirm(`${textoResultado(conta.resultado)}, acima de ${brl(SOBRA_ALERTA)}. Confira os valores digitados. Fechar assim mesmo?`)) return;
       if (conta.resultado < 0 && !confirm(`${textoResultado(conta.resultado)}. Fechar assim mesmo? A falta entra na quebra de caixa do mês.`)) return;
@@ -296,10 +352,12 @@ function formulario({ ctx, dia, dados, recarregar }) {
 
   const form = el('form', { class: 'cx-form', onsubmit: (e) => { e.preventDefault(); salvar('fechado'); } },
     avisoCarga,
+    pdf.elemento,
     fechamento && el('p', { class: 'cx-meta' }, `Rascunho salvo por ${primeiroNome(fechamento.atualizado_por_nome) || '—'} em ${new Date(fechamento.atualizado_em).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' })}.`),
     el('div', { class: 'cx-colunas' }, el('div', {}, blocoEntradas, blocosSaida.slice(0, 1)), el('div', {}, blocosSaida.slice(1))),
     aConferir,
     blocoDeErros.elemento,
+    blocoDre,
     totalEl,
     el('label', { class: 'form-label' }, 'Observação', obs),
     el('div', { class: 'rt-botoes' }, botaoFechar, botaoRascunho),
@@ -344,6 +402,14 @@ function resumoFechado({ ctx, dia, dados, recarregar }) {
             g.saipos && linhaComparacao(s[g.saipos] ?? 0, centavos(g.linhas.reduce((x, l) => x + (v[l.id] ?? 0), 0)))),
           ...g.linhas.map((l) => linha(l.rotulo, v[l.id], l.id === 'gaveta' ? gavetaEsperada : l.saipos ? (s[l.saipos] ?? 0) : undefined, l.id === 'gaveta' ? 'Esperado' : 'Saipos')),
         ]),
+        ...(v.retiradas_lista?.length ? [
+          el('p', { class: 'cx-res-titulo' }, 'Retiradas'),
+          ...v.retiradas_lista.map((r) => el('div', { class: 'cx-res-linha' },
+            el('span', {}, NOME_TIPO[r.tipo] ?? r.tipo, r.pessoa ? ` · ${r.pessoa}` : '', r.descricao ? ` · ${r.descricao}` : ''),
+            el('span', { class: 'cx-num' }, brl(r.valor)))),
+        ] : []),
+        el('p', { class: 'cx-res-titulo' }, 'Custos do dia (para o DRE)'),
+        ...CUSTOS_DRE.map((l) => linha(l.rotulo, v[l.id])),
         ...(s.conferir?.length ? [
           el('p', { class: 'cx-res-titulo' }, 'A conferir (Saipos)'),
           ...s.conferir.map((x) => el('div', { class: 'cx-res-linha' }, el('span', {}, x.nome), el('span', { class: 'cx-num' }, brl(x.valor)))),
@@ -351,6 +417,19 @@ function resumoFechado({ ctx, dia, dados, recarregar }) {
     resumoErros(v),
     f.observacao && el('p', { class: 'rt-obs' }, f.observacao),
     reabrir && el('div', { class: 'rt-botoes' }, reabrir));
+}
+
+// Somas do mês para o DRE e para o cofre (só caixas fechados).
+export function totaisDoMes(fechados) {
+  const t = { frees: 0, entregadores: 0, cofre: 0, vale: 0 };
+  for (const x of fechados) {
+    const v = x.valores ?? {};
+    t.frees += Number(v.frees ?? 0);
+    t.entregadores += Number(v.entregadores ?? 0);
+    for (const r of v.retiradas_lista ?? []) if (r.tipo === 'cofre' || r.tipo === 'vale') t[r.tipo] += Number(r.valor ?? 0);
+  }
+  for (const k of Object.keys(t)) t[k] = centavos(t[k]);
+  return t;
 }
 
 // ---------- Sub-aba Caixas: os fechamentos do mês ----------
@@ -368,12 +447,13 @@ export function telaCaixas(alvo, ctx) {
     const ontem = somarDias(hoje(), -1);
     const fim = fimMes < ontem ? fimMes : ontem;
     const { data, error } = await supabase.from('caixa_fechamentos')
-      .select('dia, status, resultado, fechado_por_nome, atualizado_por_nome')
+      .select('dia, status, resultado, fechado_por_nome, atualizado_por_nome, valores')
       .eq('unidade', unidade).gte('dia', inicio).lte('dia', fimMes).order('dia', { ascending: false });
     if (error) return corpo.replaceChildren(el('p', { class: 'aviso aviso-erro' }, 'Erro ao carregar: ' + error.message));
     const porDia = new Map((data ?? []).map((x) => [x.dia, x]));
     const fechados = (data ?? []).filter((x) => x.status === 'fechado');
     const faltas = centavos(fechados.filter((x) => x.resultado < 0).reduce((s, x) => s - Number(x.resultado), 0));
+    const totais = totaisDoMes(fechados);
     const dias = [];
     for (let d = fim; d >= inicio; d = somarDias(d, -1)) dias.push(d);
     const quebra = await blocoQuebra({ ctx, mes, fechados, diasSemFechar: dias.length - fechados.length, aoMudar: carregar });
@@ -382,6 +462,10 @@ export function telaCaixas(alvo, ctx) {
       el('div', { class: 'cx-mes-resumo' },
         el('p', {}, el('strong', {}, `${fechados.length}`), ` de ${dias.length} ${dias.length === 1 ? 'caixa fechado' : 'caixas fechados'}`),
         el('p', { class: faltas > 0 ? 'cx-falta-txt' : '' }, 'Faltas no mês: ', el('strong', {}, brl(faltas)))),
+      el('div', { class: 'cx-mes-totais' },
+        el('p', { class: 'cx-res-titulo' }, 'No mês (caixas fechados)'),
+        [['Frees', totais.frees], ['Entregadores', totais.entregadores], ['Sangrias para o cofre', totais.cofre], ['Vales de funcionários', totais.vale]]
+          .map(([nome, valor]) => el('div', { class: 'cx-res-linha' }, el('span', {}, nome), el('span', { class: 'cx-num' }, brl(valor))))),
       quebra,
       dias.length
         ? el('div', { class: 'cx-lista' }, dias.map((d) => {

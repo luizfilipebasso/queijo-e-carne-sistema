@@ -54,7 +54,7 @@ const T = {
     { total: 45.5, cancelada: false, canal_original: 'iFood', pagamentos: [{ tipo: 'Pagamento não cadastrado', valor: 45.5 }] },
     { total: 60, cancelada: true, canal_original: 'Liga', pagamentos: [{ tipo: 'Crédito', valor: 60 }] }],
   caixa_fechamentos: [
-    { dia: ONTEM, status: 'fechado', resultado: -12.4, fechado_por_nome: 'Assistente Teste', atualizado_por_nome: 'Assistente Teste' },
+    { dia: ONTEM, status: 'fechado', resultado: -12.4, fechado_por_nome: 'Assistente Teste', atualizado_por_nome: 'Assistente Teste', valores: { frees: 120, entregadores: 300, retiradas: 571.4, retiradas_lista: [{ tipo: 'troco', valor: 1.4, descricao: 'Troco' }, { tipo: 'free', valor: 120, descricao: 'Pagamento free' }, { tipo: 'cofre', valor: 450, descricao: 'Sangria' }] } },
     { dia: MES, status: 'rascunho', resultado: 0, fechado_por_nome: null, atualizado_por_nome: 'Assistente Teste' }],
   // Quebra de caixa: atendentes inventadas (uma no primeiro mês) e férias.
   atendentes: [
