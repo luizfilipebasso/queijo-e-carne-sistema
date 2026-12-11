@@ -124,6 +124,28 @@ async function sincronizarDia(unidade: Unidade, dia: string, parte: string | nul
       };
     }), 'unidade,id_sale');
     resultado.vendas = vendas.length;
+
+    // Consumos da equipe (Rotina › Consumos): vendas com FIADO e o cliente da venda (só id e nome).
+    const fiados = vendas.flatMap((v) => {
+      const pags = (v.payments ?? []).map((p: any) => ({ tipo: String(p.desc_store_payment_type ?? ''), valor: Number(p.payment_amount ?? 0) }));
+      const func = pags.filter((p: any) => /^FIADO FUNC/i.test(p.tipo)).map((p: any) => Math.round(p.valor * 100) / 100);
+      const ent = pags.filter((p: any) => /^FIADO ENTREG/i.test(p.tipo)).reduce((s: number, p: any) => s + p.valor, 0);
+      if (!func.length && !ent) return [];
+      return [{
+        unidade: u, id_sale: v.id_sale, data: v.shift_date,
+        cliente_id: v.customer?.id_customer ?? null,
+        cliente_nome: v.customer?.id_customer ? String(v.customer?.name ?? '').slice(0, 80) : null,
+        valor_func: Math.round(func.reduce((s: number, x: number) => s + x, 0) * 100) / 100,
+        valor_ent: Math.round(ent * 100) / 100,
+        partes_func: func,
+        cancelada: v.canceled === 'Y',
+        sincronizado_em: new Date().toISOString(),
+      }];
+    });
+    const { error: erroApagar } = await supabase.from('consumos_fiado').delete().eq('unidade', u).eq('data', dia)
+      .not('id_sale', 'in', `(${[0, ...fiados.map((f) => f.id_sale)].join(',')})`);
+    if (erroApagar) throw new Error(`consumos_fiado: ${erroApagar.message}`);
+    if (fiados.length) await gravar('consumos_fiado', fiados, 'unidade,id_sale');
   } catch (e) {
     erros.push(`vendas: ${(e as Error).message}`);
   }

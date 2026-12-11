@@ -54,13 +54,20 @@ const T = {
     { total: 45.5, cancelada: false, canal_original: 'iFood', pagamentos: [{ tipo: 'Pagamento não cadastrado', valor: 45.5 }] },
     { total: 60, cancelada: true, canal_original: 'Liga', pagamentos: [{ tipo: 'Crédito', valor: 60 }] }],
   caixa_fechamentos: [
-    { dia: ONTEM, status: 'fechado', resultado: -12.4, fechado_por_nome: 'Assistente Teste', atualizado_por_nome: 'Assistente Teste', valores: { frees: 120, entregadores: 300, retiradas: 571.4, retiradas_lista: [{ tipo: 'troco', valor: 1.4, descricao: 'Troco' }, { tipo: 'free', valor: 120, descricao: 'Pagamento free' }, { tipo: 'cofre', valor: 450, descricao: 'Sangria' }] } },
+    { dia: ONTEM, status: 'fechado', resultado: -12.4, fechado_por_nome: 'Assistente Teste', atualizado_por_nome: 'Assistente Teste', valores: { frees: 120, entregadores: 300, retiradas: 571.4, retiradas_lista: [{ tipo: 'troco', valor: 1.4, descricao: 'Troco' }, { tipo: 'free', valor: 120, descricao: 'Pagamento free' }, { tipo: 'cofre', valor: 450, descricao: 'Sangria' }, { tipo: 'vale', valor: 50, descricao: 'Vale', pessoa_id: 'a1', pessoa: 'Atendente Um' }] } },
     { dia: MES, status: 'rascunho', resultado: 0, fechado_por_nome: null, atualizado_por_nome: 'Assistente Teste' }],
   // Quebra de caixa: atendentes inventadas (uma no primeiro mês) e férias.
   atendentes: [
     { pessoa_id: 'a1', papel: 'funcionario', setor: 'atendimento', ativo: true, data_inicio: '2026-10-08', data_fim: null, pessoas: { nome: 'Atendente Um', ativo: true } },
     { pessoa_id: 'a2', papel: 'funcionario', setor: 'atendimento', ativo: true, data_inicio: '2026-10-08', data_fim: null, pessoas: { nome: 'Atendente Dois', ativo: true } },
     { pessoa_id: 'a3', papel: 'funcionario', setor: 'atendimento', ativo: true, data_inicio: MES, data_fim: null, pessoas: { nome: 'Atendente Nova', ativo: true } }],
+  // Consumos: um cliente ligado, um sem dono, uma comanda geral dividida pela metade e fiado de entregador.
+  consumos_fiado: [
+    { id_sale: 1, data: MES, cliente_id: 10, cliente_nome: 'Cliente Ligado', valor_func: 25, valor_ent: 0, partes_func: [25], cancelada: false },
+    { id_sale: 2, data: MES, cliente_id: 11, cliente_nome: 'Cliente Novo', valor_func: 9, valor_ent: 0, partes_func: [9], cancelada: false },
+    { id_sale: 3, data: MES, cliente_id: null, cliente_nome: null, valor_func: 41, valor_ent: 12, partes_func: [32, 9], cancelada: false }],
+  consumo_clientes: [{ cliente_id: 10, pessoa_id: 'a2', geral: false }],
+  consumo_atribuicoes: [{ id: 1, id_sale: 3, pessoa_id: 'a1', valor: 32 }],
   ferias: [{ id: 1, pessoa_id: 'a2', inicio: MES, fim: MES.slice(0, 8) + '03' }],
   etiqueta_insumos: [{ id: 'a', nome: 'Descarte', categoria: 'Outros', metodos: [] }, { id: 'b', nome: 'Nutella', categoria: 'Doces', metodos: [{ metodo: 'ambiente', dias: 90 }] }],
   etiqueta_historico: [

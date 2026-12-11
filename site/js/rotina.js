@@ -2,6 +2,7 @@
 // - Hoje: as tarefas do dia (e as atrasadas), cada uma com o passo a passo, observação e anexos.
 //   Marcar como feita grava quem fez e quando; o dono acompanha por aqui e pelo Histórico.
 // - Caixas: os fechamentos do caixa do mês (caixa.js), para ver os anteriores ou fechar um atrasado.
+// - Consumos: fiado da equipe na Saipos + vales, por funcionário no mês (consumos.js).
 // - Histórico: o que foi feito, por quem, quando, com observações e anexos.
 // - Todas as tarefas: o manual da rotina (quando cada tarefa aparece e como fazer).
 // As tarefas e as regras de dia ficam em rotina-tarefas.js; o banco guarda rotina_execucoes.
@@ -12,6 +13,7 @@ import {
   hoje, somarDias, diaSemana, nomeDia, dataCurta, dataLonga,
 } from './rotina-tarefas.js';
 import { painelCaixa, telaCaixas } from './caixa.js';
+import { telaConsumos } from './consumos.js';
 
 const BUCKET = 'rotina';
 const LIMITE_MB = 20;
@@ -352,7 +354,7 @@ function telaManual(alvo) {
 }
 
 // ---------- Aba ----------
-const PARTES = [['hoje', 'Hoje'], ['caixas', 'Caixas'], ['historico', 'Histórico'], ['manual', 'Todas as tarefas']];
+const PARTES = [['hoje', 'Hoje'], ['caixas', 'Caixas'], ['consumos', 'Consumos'], ['historico', 'Histórico'], ['manual', 'Todas as tarefas']];
 
 export function telaRotina(conteudo, ctx, parte = 'hoje') {
   const alvo = el('div');
@@ -362,6 +364,7 @@ export function telaRotina(conteudo, ctx, parte = 'hoje') {
     alvo.replaceChildren();
     if (p === 'hoje') telaHoje(alvo, ctx, () => desenhar('hoje'));
     else if (p === 'caixas') telaCaixas(alvo, ctx);
+    else if (p === 'consumos') telaConsumos(alvo, ctx);
     else if (p === 'historico') telaHistorico(alvo, ctx);
     else telaManual(alvo);
   };

@@ -39,13 +39,14 @@ export const TAREFAS = [
   },
   {
     id: 'consumos', regra: 'caixa', grupo: 'Todo dia',
-    titulo: 'Lançar consumos e vales', quando: 'Todo dia, junto com o caixa.',
+    titulo: 'Conferir consumos e vales', quando: 'Todo dia, junto com o caixa.',
     passos: [
-      'Ver os consumos de funcionários e entregadores nas observações do fechamento (pedidos lançados como fiado na Saipos).',
-      'O burger do dia de cada um vem com valor zero e não conta.',
-      'Consumo anotado é cobrado pelo valor cheio. Pago na hora tem 20% de desconto e não entra aqui.',
-      'Vale (adiantamento em dinheiro) sai da gaveta: anotar quem pegou e quanto.',
-      'Lançar na planilha de consumos do mês.',
+      'Abrir Rotina › Consumos. O fiado de funcionário lançado no cadastro de cliente dele na Saipos já cai direto na pessoa.',
+      'Em "A atribuir": cadastro de cliente novo → escolher de quem é (uma vez só). Comanda geral ou "Consumidor não identificado" → dividir a venda entre quem consumiu, pelas observações do fechamento.',
+      'O burger do dia de cada um vem com valor zero e não conta. Consumo anotado é cobrado pelo valor cheio; pago na hora tem 20% de desconto e não entra aqui.',
+      'Vale (adiantamento em dinheiro) sai da gaveta: é lançado no "Fechar o caixa", nas retiradas, com o funcionário escolhido.',
+      'O consumo dos entregadores (FIADO ENTREGADORES) aparece só no total: descontar no Pix das teles.',
+      'No fim do mês, "Copiar texto para o contador" manda consumos + vales de cada um (vai junto com o fechamento da folha).',
     ],
   },
   {

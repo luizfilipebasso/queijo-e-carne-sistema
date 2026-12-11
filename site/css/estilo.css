@@ -747,3 +747,8 @@ a.link-item:focus-visible, button.link-item:focus-visible { outline: 2px solid v
   .cx-dia > summary { flex-wrap: wrap; }
 }
 .ce-lancado.ce-nao-bate { color: var(--bad-ink); background: var(--bad-soft); }
+/* Rotina › Consumos */
+.cs-item { border-top: 1px solid var(--line); padding: 10px 0; }
+.cs-titulo { margin: 0 0 4px; font-size: 14px; }
+.cs-item .cx-input { width: 110px; }
+.cs-passou .cs-titulo strong { color: var(--bad-ink); }
