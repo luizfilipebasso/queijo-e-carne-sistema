@@ -443,13 +443,14 @@ function resumoFechado({ ctx, dia, dados, recarregar }) {
 }
 
 // Somas do mês para o DRE e para o cofre (só caixas fechados).
+// free = pago com o dinheiro do caixa (retiradas); substitui o lançamento na planilha de custos diários (dono, 12/12/2026).
 export function totaisDoMes(fechados) {
-  const t = { frees: 0, entregadores: 0, cofre: 0, vale: 0 };
+  const t = { frees: 0, entregadores: 0, cofre: 0, vale: 0, free: 0 };
   for (const x of fechados) {
     const v = x.valores ?? {};
     t.frees += Number(v.frees ?? 0);
     t.entregadores += Number(v.entregadores ?? 0);
-    for (const r of v.retiradas_lista ?? []) if (r.tipo === 'cofre' || r.tipo === 'vale') t[r.tipo] += Number(r.valor ?? 0);
+    for (const r of v.retiradas_lista ?? []) if (['cofre', 'vale', 'free'].includes(r.tipo)) t[r.tipo] += Number(r.valor ?? 0);
   }
   for (const k of Object.keys(t)) t[k] = centavos(t[k]);
   return t;
@@ -487,7 +488,10 @@ export function telaCaixas(alvo, ctx) {
         el('p', { class: faltas > 0 ? 'cx-falta-txt' : '' }, 'Faltas no mês: ', el('strong', {}, brl(faltas)))),
       el('div', { class: 'cx-mes-totais' },
         el('p', { class: 'cx-res-titulo' }, 'No mês (caixas fechados)'),
-        [['Frees', totais.frees], ['Entregadores', totais.entregadores], ['Sangrias para o cofre', totais.cofre], ['Vales de funcionários', totais.vale]]
+        // Dono, 12/12/2026: entregadores = tudo (dinheiro e Pix); frees = só os pagos com o dinheiro do caixa
+        // (os pagos por Pix o Financeiro levanta na conciliação do extrato).
+        [['Entregadores (dinheiro e Pix)', totais.entregadores], ['Frees pagos com o dinheiro do caixa', totais.free],
+          ['Sangrias para o cofre', totais.cofre], ['Vales de funcionários', totais.vale]]
           .map(([nome, valor]) => el('div', { class: 'cx-res-linha' }, el('span', {}, nome), el('span', { class: 'cx-num' }, brl(valor))))),
       quebra,
       dias.length
