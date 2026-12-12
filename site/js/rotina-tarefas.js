@@ -10,6 +10,8 @@
 //   dia_util   → prazo no N-ésimo dia útil do mês; aparece desde o 1º dia útil.
 //   no_mes     → uma vez no mês, sem dia fixo: fica pendente o mês inteiro (prazo no último dia).
 //   demanda    → não tem dia: o assistente registra quando acontece.
+// "unidades": só nessas unidades (sem o campo, em todas). SP entrou na rotina em 12/12/2026 (dono) sem
+// escala dos motoboys, Pix de teles e frees e planilhas da cozinha (lá a entrega é das plataformas).
 // "lancamento" (notas, cmv, nutri): a tarefa abre o formulário do lançamento (lancar.js); salvar marca a
 // tarefa como feita (gatilho no banco). Antes esses lançamentos ficavam na aba Lançamentos (dono, 12/12/2026).
 
@@ -32,9 +34,9 @@ export const TAREFAS = [
   },
   {
     id: 'cancelados', regra: 'caixa', grupo: 'Todo dia',
-    titulo: 'Conferir pedidos cancelados no iFood e na 99Food', quando: 'Todo dia, depois de fechar o caixa: os cancelamentos do mesmo dia.',
+    titulo: 'Conferir pedidos cancelados nas plataformas', quando: 'Todo dia, depois de fechar o caixa: os cancelamentos do mesmo dia.',
     passos: [
-      'Abrir o portal do iFood e o da 99Food e ver os pedidos cancelados do dia do caixa.',
+      'Abrir os portais do iFood e da 99Food (em São Paulo, também o da Keeta) e ver os pedidos cancelados do dia do caixa.',
       'Para cada um, ver o motivo, quem cancelou (cliente, loja ou plataforma) e se a loja foi cobrada ou deixou de receber.',
       'Cancelamento que não foi culpa da loja e foi descontado: contestar na plataforma.',
       'Cancelamento por erro da loja: conferir se entrou nos erros do dia no fechamento do caixa.',
@@ -42,7 +44,7 @@ export const TAREFAS = [
     ],
   },
   {
-    id: 'teles-frees', regra: 'caixa', grupo: 'Todo dia', prazo: '12h',
+    id: 'teles-frees', regra: 'caixa', grupo: 'Todo dia', prazo: '12h', unidades: ['SM'],
     titulo: 'Enviar pagamentos em Pix', quando: 'Todo dia, até as 12h: enviar ao dono os pagamentos a fazer via Pix (motoboys e frees).',
     passos: [
       'Conferir o valor de cada motoboy: entregas pela tabela de bairros da Saipos, conforme quem levou cada pedido, mais as teles a mais, menos o consumo, menos o que já foi pago em dinheiro.',
@@ -54,7 +56,7 @@ export const TAREFAS = [
 
   // ---------- Toda semana ----------
   {
-    id: 'escala-motoboys', regra: 'semanal', dias: [1], grupo: 'Toda semana',
+    id: 'escala-motoboys', regra: 'semanal', dias: [1], grupo: 'Toda semana', unidades: ['SM'],
     titulo: 'Escala semanal dos motoboys', quando: 'Toda segunda: a escala de segunda a domingo.',
     passos: [
       'Partir da escala do mês (respostas da página de disponibilidade).',
@@ -125,7 +127,7 @@ export const TAREFAS = [
     ],
   },
   {
-    id: 'planilhas-cozinha', regra: 'mensal', dias: [1], ajuste: 'antes', grupo: 'Todo mês',
+    id: 'planilhas-cozinha', regra: 'mensal', dias: [1], ajuste: 'antes', grupo: 'Todo mês', unidades: ['SM'],
     titulo: 'Planilhas da cozinha', quando: 'Todo dia 1. Se cair no fim de semana, na sexta antes.',
     passos: [
       'Imprimir as planilhas de temperatura dos equipamentos (incluindo a de alimentos quentes), de limpeza da fritadeira e de recebimento de mercadorias.',
@@ -190,7 +192,16 @@ export const POR_ID = Object.fromEntries([...TAREFAS, ...ANTIGAS].map((t) => [t.
 export const GRUPOS = ['Todo dia', 'Toda semana', 'Todo mês', 'Quando acontecer'];
 
 // A rotina começa a contar a partir deste dia: antes dele nada aparece como atrasado.
-export const INICIO_ROTINA = '2026-12-08';
+const INICIOS = { SM: '2026-12-08', SP: '2026-12-14' };
+export let INICIO_ROTINA = INICIOS.SM;
+
+// Unidade da rotina aberta na tela (a Rotina chama usarUnidade ao abrir).
+let UNIDADE = 'SM';
+export function usarUnidade(codigo) {
+  UNIDADE = codigo;
+  INICIO_ROTINA = INICIOS[codigo] ?? INICIOS.SM;
+}
+export const tarefasAtivas = () => TAREFAS.filter((t) => !t.unidades || t.unidades.includes(UNIDADE));
 
 // ---------- Datas (sempre em texto AAAA-MM-DD, horário de Brasília) ----------
 const pad = (n) => String(n).padStart(2, '0');
@@ -249,7 +260,7 @@ export function ocorrencias(de, ate) {
   const fim = somarDias(ate, 3);
   for (let ref = somarDias(de, -3); ref <= fim; ref = somarDias(ref, 1)) {
     const dia = Number(ref.slice(8, 10));
-    for (const t of TAREFAS) {
+    for (const t of tarefasAtivas()) {
       let vale = false;
       if (t.regra === 'caixa') vale = true;
       else if (t.regra === 'semanal') vale = t.dias.includes(diaSemana(ref));
@@ -261,7 +272,7 @@ export function ocorrencias(de, ate) {
     }
   }
   // Prazo em dia útil: aparece no 1º dia útil do mês, com o prazo no N-ésimo (que pode cair depois de "ate").
-  for (const t of TAREFAS.filter((x) => x.regra === 'dia_util')) {
+  for (const t of tarefasAtivas().filter((x) => x.regra === 'dia_util')) {
     for (let mes = de.slice(0, 7) + '-01'; mes <= ate; mes = somarDias(mes, 32).slice(0, 7) + '-01') {
       const [ano, m] = mes.split('-').map(Number);
       const mostrar = nEsimoDiaUtil(ano, m, 1);
@@ -279,7 +290,7 @@ const ultimoDiaDoMes = (mes) => { const [a, m] = mes.split('-').map(Number); ret
 
 // Tarefas "no_mes" (sem dia fixo) do mês de "mes" (AAAA-MM-01).
 export function ocorrenciasDoMes(mes) {
-  return TAREFAS.filter((t) => t.regra === 'no_mes')
+  return tarefasAtivas().filter((t) => t.regra === 'no_mes')
     .map((t) => ({ tarefa: t, referencia: mes, mostrar: mes, prazo: ultimoDiaDoMes(mes) }));
 }
 

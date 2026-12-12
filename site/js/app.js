@@ -130,7 +130,14 @@ function telaEscolherSetor(ctx) {
 // ---------- Sistema ----------
 
 // Abas conforme o papel na unidade selecionada.
+// Em São Paulo não há Desempenho, Links importantes nem Metas (dono, 12/12/2026): os tempos e as notas ficam no Painel.
+const ABAS_FORA = { SP: ['indicadores', 'links', 'metas'] };
 function abasDe(ctx) {
+  const fora = ABAS_FORA[ctx.unidade.codigo] ?? [];
+  const abas = abasDoPapel(ctx).filter(([a]) => !fora.includes(a));
+  return abas.length ? abas : [['etiquetas', 'Etiquetas']];
+}
+function abasDoPapel(ctx) {
   const comparar = ctx.unidadesEquipe.length > 1 ? [['comparar', 'Comparar']] : [];
   // Funcionário: Desempenho (com os prêmios no topo), Etiquetas e Links importantes (só dele). "Meu incentivo" saiu (dono, 08/10/2026).
   // Produção também vê Desempenho desde 25/10/2026 (o prêmio dela é só o da Nutricionista); a aba principal dela é Etiquetas (dono, 25/10/2026).

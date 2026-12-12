@@ -8,6 +8,7 @@ import { el, avisar, primeiroNome } from './util.js';
 import { blocoErros, blocoPdf, resumoErros } from './caixa-erros.js';
 import { blocoRetiradas, NOME_TIPO } from './caixa-retiradas.js';
 import { somarDias, nomeDia, dataCurta, dataLonga, hoje } from './rotina-tarefas.js';
+import { SEM_CADASTRO } from './quebra.js';
 
 // ---------- Dinheiro ----------
 const brl = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -29,7 +30,8 @@ export const ENTRADAS = [
   { id: 'faturamento', rotulo: 'Faturamento', dica: 'Total das vendas do dia na Saipos (sem as canceladas).', fixo: true },
   { id: 'reforco', rotulo: 'Reforço de caixa', dica: 'Dinheiro colocado na gaveta durante o turno.' },
 ];
-export const GRUPOS_SAIDA = [
+// Cada unidade tem as suas maquininhas e plataformas (SP entrou em 12/12/2026: Getnet e PagBank; Keeta, iFood, 99Food e site).
+const SAIDAS_SM = [
   { titulo: 'Dinheiro', linhas: [
     { id: 'gaveta', rotulo: 'Dinheiro na gaveta', dica: 'O que a atendente contou no fim do turno. Esperado = troco + reforço + dinheiro recebido (Saipos) − retiradas.' },
     { id: 'retiradas', rotulo: 'Retiradas', lista: true, dica: 'Cada dinheiro que saiu da gaveta: sangria para o cofre, vale, pagamento de free ou entregador, troco…' },
@@ -54,22 +56,56 @@ export const GRUPOS_SAIDA = [
     { id: 'fiado', rotulo: 'Fiado', saipos: 'fiado', dica: 'Consumo de funcionários e entregadores.' },
   ] },
 ];
-const LINHAS_SAIDA = GRUPOS_SAIDA.flatMap((g) => g.linhas);
-// Custos do dia para o DRE do dono (07/12/2026): não entram na conta do caixa.
-export const CUSTOS_DRE = [
-  { id: 'frees', rotulo: 'Frees', dica: 'Total pago aos freelancers neste dia (dinheiro e Pix).' },
-  { id: 'entregadores', rotulo: 'Entregadores', dica: 'Total pago aos entregadores (teles) neste dia (dinheiro e Pix).' },
+const DINHEIRO = SAIDAS_SM[0];
+const OUTROS = SAIDAS_SM[3];
+const SAIDAS_SP = [
+  DINHEIRO,
+  { titulo: 'Maquininhas', saipos: 'maquininhas', dica: 'Total de cada portal no dia, separando pelo horário: venda depois da meia-noite ainda é deste caixa. Inclui Pix na maquininha e VA/VR.', linhas: [
+    { id: 'getnet', rotulo: 'Getnet' },
+    { id: 'pagbank', rotulo: 'PagBank' },
+  ] },
+  { titulo: 'Plataformas', linhas: [
+    { id: 'online_keeta', rotulo: 'Online Keeta', saipos: 'online_keeta', dica: 'Inclui os pedidos da Keeta que a Saipos marca como "Pagamento não cadastrado".' },
+    { id: 'voucher_keeta', rotulo: 'Vouchers Keeta', saipos: 'voucher_keeta', dica: 'Descontos que a Keeta paga.' },
+    { id: 'online_ifood', rotulo: 'Online iFood', saipos: 'online_ifood' },
+    { id: 'voucher_ifood', rotulo: 'Vouchers iFood', saipos: 'voucher_ifood', dica: 'Descontos que o iFood paga.' },
+    { id: 'online_99', rotulo: 'Online 99Food', saipos: 'online_99' },
+    { id: 'voucher_99', rotulo: 'Vouchers 99Food', saipos: 'voucher_99', dica: 'Descontos que o 99 paga.' },
+    { id: 'online_site', rotulo: 'Online Site (Saipos)', saipos: 'online_site' },
+  ] },
+  OUTROS,
 ];
+// Custos do dia para o DRE do dono (07/12/2026): não entram na conta do caixa.
+// Em SP os entregadores são das plataformas (o custo vem nas taxas): só os frees.
+const FREES = { id: 'frees', rotulo: 'Frees', dica: 'Total pago aos freelancers neste dia (dinheiro e Pix).' };
+const ENTREGADORES = { id: 'entregadores', rotulo: 'Entregadores', dica: 'Total pago aos entregadores (teles) neste dia (dinheiro e Pix).' };
+const POR_UNIDADE = { SM: [SAIDAS_SM, [FREES, ENTREGADORES]], SP: [SAIDAS_SP, [FREES]] };
+
+// Unidade do caixa aberto na tela: painelCaixa e telaCaixas chamam usarUnidadeCaixa antes de desenhar.
+let UNIDADE = 'SM';
+export let GRUPOS_SAIDA = SAIDAS_SM;
+let LINHAS_SAIDA = GRUPOS_SAIDA.flatMap((g) => g.linhas);
+export let CUSTOS_DRE = POR_UNIDADE.SM[1];
+export function usarUnidadeCaixa(codigo) {
+  UNIDADE = POR_UNIDADE[codigo] ? codigo : 'SM';
+  [GRUPOS_SAIDA, CUSTOS_DRE] = POR_UNIDADE[UNIDADE];
+  LINHAS_SAIDA = GRUPOS_SAIDA.flatMap((g) => g.linhas);
+}
 
 // ---------- Saipos: forma de pagamento → linha do fechamento ----------
 const sem = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase().trim();
-const MAQUININHA = /^(credito|debito|tef |alelo|ticket|sodexo|pluxxe|vr$|va$|banricard|banricompras|greencard|vale|pix na maquininha|pix na entrega)/;
+const MAQUININHA = /^(credito|debito|tef |alelo|ticket|sodexo|pluxxe|vr$|va$|banricard|banricompras|greencard|vale|voucher \(|pix na maquininha|pix na entrega)/;
 
 // Devolve a chave da linha, ou null quando não dá para saber (vai para "A conferir").
 export function classificar(tipo, canal) {
   const t = sem(tipo);
   const c = sem(canal);
   if (t.startsWith('fiado')) return 'fiado';
+  // SP: as plataformas vêm como "Pago Online" (ou "Pagamento não cadastrado" na Keeta); a plataforma é o canal do pedido.
+  if (UNIDADE === 'SP' && (t.startsWith('pago online') || (t === 'pagamento nao cadastrado' && c === 'keeta'))) {
+    return { keeta: 'online_keeta', ifood: 'online_ifood', '99 food': 'online_99' }[c] ?? (c.startsWith('site') ? 'online_site' : null);
+  }
+  if (UNIDADE === 'SP' && t.startsWith('voucher parceiro') && c === 'keeta') return 'voucher_keeta';
   if (t === 'dinheiro') return 'dinheiro';
   if (t.startsWith('voucher parceiro')) return t.endsWith(' 99') || c === '99 food' ? 'voucher_99' : c === 'ifood' ? 'voucher_ifood' : null;
   if (t.startsWith('pagamento online 99')) return 'online_99';
@@ -148,6 +184,7 @@ async function carregarDia(unidade, dia) {
 export async function painelCaixa({ ctx, dia, aoMudar }) {
   const caixa = el('div', { class: 'cx' }, el('p', { class: 'et-carregando' }, 'Carregando o caixa…'));
   const desenhar = async () => {
+    usarUnidadeCaixa(ctx.unidade.codigo);
     let dados;
     try {
       dados = await carregarDia(ctx.unidade.codigo, dia);
@@ -234,7 +271,7 @@ function formulario({ ctx, dia, dados, recarregar }) {
       : campo(l, null))));
 
   // Saídas
-  retiradas = blocoRetiradas({ valores, pessoas, lerValor, aoMudar: () => atualizar() });
+  retiradas = blocoRetiradas({ valores, pessoas, lerValor, aoMudar: () => atualizar(), semCadastro: SEM_CADASTRO.includes(UNIDADE) });
   const linhaRetiradas = (l) => {
     const soma = el('span', { class: 'cx-fixo' });
     atualizadores.push(() => { soma.textContent = brl(valores.retiradas ?? 0); });
@@ -458,6 +495,7 @@ export function totaisDoMes(fechados) {
 // ---------- Sub-aba Caixas: os fechamentos do mês ----------
 export function telaCaixas(alvo, ctx) {
   const unidade = ctx.unidade.codigo;
+  usarUnidadeCaixa(unidade);
   const mesAtual = hoje().slice(0, 7);
   const seletor = el('input', { class: 'form-input cx-mes', type: 'month', value: mesAtual, max: mesAtual, min: '2026-10', 'aria-label': 'Mês' });
   const corpo = el('div');
@@ -488,7 +526,7 @@ export function telaCaixas(alvo, ctx) {
         el('p', { class: 'cx-res-titulo' }, 'No mês (caixas fechados)'),
         // Dono, 12/12/2026: entregadores = tudo (dinheiro e Pix); frees = só os pagos com o dinheiro do caixa
         // (os pagos por Pix o Financeiro levanta na conciliação do extrato).
-        [['Entregadores (dinheiro e Pix)', totais.entregadores], ['Frees pagos com o dinheiro do caixa', totais.free],
+        [...(CUSTOS_DRE.some((l) => l.id === 'entregadores') ? [['Entregadores (dinheiro e Pix)', totais.entregadores]] : []), ['Frees pagos com o dinheiro do caixa', totais.free],
           ['Sangrias para o cofre', totais.cofre], ['Vales de funcionários', totais.vale]]
           .map(([nome, valor]) => el('div', { class: 'cx-res-linha' }, el('span', {}, nome), el('span', { class: 'cx-num' }, brl(valor))))),
       dias.length

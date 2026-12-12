@@ -5,6 +5,31 @@ import { dataBR } from './lancar.js';
 import { rotuloMes } from './meses.js';
 import { icone } from './icones.js';
 import { blocoAvisos } from './avisos.js';
+import { mmss } from './indicadores.js';
+
+// Unidades sem a aba Desempenho: os tempos e as notas das plataformas aparecem no Painel (SP; dono, 12/12/2026).
+const INDICADORES_NO_PAINEL = ['SP'];
+const media = (lista) => (lista.length ? lista.reduce((s, v) => s + v, 0) / lista.length : null);
+
+function secaoIndicadores(d, mes) {
+  const notas = (campo) => media((d?.notas ?? []).map((n) => n[campo]).filter((v) => v !== null && v !== undefined).map(Number));
+  const tempo = (x) => (x?.segundos ? mmss(Number(x.segundos)) : '—');
+  const nota = (v) => (v === null ? '—' : v.toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 }));
+  const qtdNotas = (d?.notas ?? []).length;
+  const itens = [
+    ['Tempo de preparo', tempo(d?.cozinha), `${inteiro(d?.cozinha?.pedidos)} pedidos`],
+    ['Tempo aguardando entregador', tempo(d?.aguardando), `${inteiro(d?.aguardando?.pedidos)} entregas`],
+    ['Nota iFood', nota(notas('nota_ifood')), `média de ${qtdNotas} ${qtdNotas === 1 ? 'nota' : 'notas'}`],
+    ['Nota Keeta', nota(notas('nota_keeta')), `média de ${qtdNotas} ${qtdNotas === 1 ? 'nota' : 'notas'}`],
+    ['Nota 99Food', nota(notas('nota_99food')), `média de ${qtdNotas} ${qtdNotas === 1 ? 'nota' : 'notas'}`],
+  ];
+  return el('section', { class: 'sec-indicadores' },
+    cabecalho('Tempos e notas', rotuloMes(mes), 'alvo'),
+    !d && el('p', { class: 'section-desc' }, 'Não foi possível carregar os tempos e as notas.'),
+    el('div', { class: 'ind-painel' }, itens.map(([rotulo, valor, sub]) => el('div', {},
+      el('p', { class: 'stat-sub' }, rotulo), el('p', { class: 'stat-value' }, valor), el('p', { class: 'stat-sub' }, sub)))),
+    el('p', { class: 'section-desc' }, 'Tempos: média do mês (pedidos com mais de 40 min na cozinha ou 30 min esperando entregador ficam fora). Notas: lançadas toda segunda na Rotina.'));
+}
 
 // Cores dos canais: tokens do DESIGN.md (definidos em estilo.css).
 export const CANAIS = {
@@ -70,12 +95,14 @@ function blocoCombo(titulo, linhas, total) {
 export async function telaPainel(conteudo, ctx) {
   const mes = ctx.mes;
   const u = ctx.unidade.codigo;
-  const [{ data: p, error }, { data: cmv }, avisos] = await Promise.all([
+  const comIndicadores = INDICADORES_NO_PAINEL.includes(u);
+  const [{ data: p, error }, { data: cmv }, avisos, ind] = await Promise.all([
     supabase.rpc('painel_mes', { p_unidade: u, p_mes: mes }),
     // Última quinzena lançada dentro do mês escolhido (as quinzenas começam no dia 1 ou 16).
     supabase.from('cmv_quinzena').select('*').eq('unidade', u).in('inicio', [mes, mes.slice(0, 8) + '16'])
       .order('inicio', { ascending: false }).limit(1).maybeSingle(),
     blocoAvisos(ctx),
+    comIndicadores ? supabase.rpc('indicadores_mes', { p_unidade: u, p_mes: mes }) : null,
   ]);
   if (error) {
     conteudo.append(el('section', {}, el('p', { class: 'aviso aviso-erro' }, 'Erro ao carregar o Painel: ' + error.message)));
@@ -142,6 +169,7 @@ export async function telaPainel(conteudo, ctx) {
     secFaturamento,
     secTicket,
     secCmv,
+    comIndicadores && secaoIndicadores(ind?.error ? null : ind?.data, mes),
     el('section', { class: 'sec-produtos' }, cabecalho('Produtos mais vendidos', rotuloMes(mes), 'chama'),
       el('p', { class: 'section-desc' }, 'Por faturamento, sem os lanches DIA dos funcionários'),
       ranking(p.produtos, { valor: (l) => Number(l.receita), sub: (l) => reais(l.receita, 0) })),

@@ -211,6 +211,8 @@ footer { width: 100%; max-width: 1280px; margin: 0 auto; padding: 24px 20px 40px
 .grid-2 > div:last-child { padding-left: 24px; }
 /* Três colunas (ticket médio com Salão, só SP). No celular vira uma coluna. */
 .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); }
+.ind-painel { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 14px 16px; margin: 4px 0 8px; }
+.ind-painel .stat-value { font-size: 26px; }
 .grid-3 > div { padding: 2px 16px; border-left: 1px solid var(--line); min-width: 0; }
 .grid-3 > div:first-child { padding-left: 0; border-left: 0; }
 .grid-3 .stat-value { font-size: 26px; }
@@ -483,7 +485,7 @@ button:disabled { opacity: .55; cursor: wait; }
   .sec-faturamento .channel-bar { grid-column: 2; grid-row: 2; align-self: center; margin: 0; }
   .sec-faturamento .channel-list { grid-column: 2; grid-row: 3 / span 3; margin-top: 14px; }
   .sec-ticket, .sec-cmv, .sec-produtos, .sec-burgers { grid-column: span 3; }
-  .sec-combos { grid-column: 1 / -1; }
+  .sec-combos, .sec-indicadores { grid-column: 1 / -1; }
 }
 
 /* ---------- celular ---------- */

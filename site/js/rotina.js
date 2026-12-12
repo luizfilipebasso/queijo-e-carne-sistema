@@ -9,7 +9,7 @@
 import { supabase } from './supabase.js';
 import { el, avisar, primeiroNome } from './util.js';
 import {
-  TAREFAS, POR_ID, GRUPOS, INICIO_ROTINA, ocorrencias, ocorrenciasDoMes, rotuloReferencia,
+  TAREFAS, POR_ID, GRUPOS, INICIO_ROTINA, usarUnidade, tarefasAtivas, ocorrencias, ocorrenciasDoMes, rotuloReferencia,
   hoje, somarDias, diaSemana, nomeDia, dataCurta, dataLonga,
 } from './rotina-tarefas.js';
 import { painelCaixa, telaCaixas } from './caixa.js';
@@ -305,7 +305,7 @@ async function telaHoje(alvo, ctx, recarregar) {
   // Quando acontecer: registrar na hora.
   const demanda = el('section', {},
     el('h3', { class: 'rt-lado-titulo' }, 'Quando acontecer'),
-    el('div', { class: 'rt-demandas' }, TAREFAS.filter((t) => t.regra === 'demanda').map((t) => {
+    el('div', { class: 'rt-demandas' }, tarefasAtivas().filter((t) => t.regra === 'demanda').map((t) => {
       const corpo = el('div', { class: 'rt-painel', hidden: true });
       let montado = false;
       const botao = el('button', {
@@ -374,7 +374,7 @@ async function telaHistorico(alvo, ctx) {
 function telaManual(alvo) {
   alvo.append(...GRUPOS.map((g) => el('section', { class: 'rt-manual' },
     el('h2', { class: 'section-title' }, g),
-    TAREFAS.filter((t) => t.grupo === g).map((t) => el('details', { class: 'rt-manual-item' },
+    tarefasAtivas().filter((t) => t.grupo === g).map((t) => el('details', { class: 'rt-manual-item' },
       el('summary', {}, el('span', { class: 'rt-nome' }, t.titulo, el('span', { class: 'rt-ref' }, t.quando))),
       el('ol', { class: 'rt-passos' }, t.passos.map((p) => el('li', {}, p))))))));
 }
@@ -383,6 +383,7 @@ function telaManual(alvo) {
 const PARTES = [['hoje', 'Hoje'], ['caixas', 'Caixas'], ['folha', 'Variáveis da folha'], ['historico', 'Histórico'], ['manual', 'Todas as tarefas']];
 
 export function telaRotina(conteudo, ctx, parte = 'hoje') {
+  usarUnidade(ctx.unidade.codigo);
   const alvo = el('div');
   const desenhar = (p) => {
     parte = p;

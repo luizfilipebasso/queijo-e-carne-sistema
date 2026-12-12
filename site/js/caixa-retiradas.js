@@ -29,7 +29,8 @@ export function acharPessoa(texto, pessoas) {
 }
 
 // lerValor vem do caixa.js (passado para não criar importação circular).
-export function blocoRetiradas({ valores, pessoas, lerValor, aoMudar }) {
+// semCadastro (SP; dono, 12/12/2026): a equipe não tem cadastro no sistema, então o vale leva o nome digitado.
+export function blocoRetiradas({ valores, pessoas, lerValor, aoMudar, semCadastro = false }) {
   const linhas = [];
   const lista = el('div', { class: 'ce-lista' });
   const soma = () => centavos(linhas.reduce((s, l) => { const r = l.ler(); return s + (r && !Number.isNaN(r.valor) && r.valor !== null ? r.valor : 0); }, 0));
@@ -38,9 +39,11 @@ export function blocoRetiradas({ valores, pessoas, lerValor, aoMudar }) {
     const tipo = el('select', { class: 'form-input', 'aria-label': 'Tipo da retirada' },
       el('option', { value: '' }, 'Tipo'),
       TIPOS_RETIRADA.map(([id, nome]) => el('option', { value: id, selected: r.tipo === id }, nome)));
-    const pessoa = el('select', { class: 'form-input cr-pessoa', 'aria-label': 'Funcionário do vale' },
-      el('option', { value: '' }, 'Funcionário'),
-      pessoas.map((p) => el('option', { value: p.pessoa_id, selected: r.pessoa_id === p.pessoa_id }, p.nome)));
+    const pessoa = semCadastro
+      ? el('input', { class: 'form-input cr-pessoa', type: 'text', maxLength: 80, value: r.pessoa ?? '', placeholder: 'Nome do funcionário', 'aria-label': 'Funcionário do vale' })
+      : el('select', { class: 'form-input cr-pessoa', 'aria-label': 'Funcionário do vale' },
+        el('option', { value: '' }, 'Funcionário'),
+        pessoas.map((p) => el('option', { value: p.pessoa_id, selected: r.pessoa_id === p.pessoa_id }, p.nome)));
     const descricao = el('input', { class: 'form-input ce-desc', type: 'text', maxLength: 200, value: r.descricao ?? '', placeholder: 'Descrição (ex.: nome do free)', 'aria-label': 'Descrição da retirada' });
     const valor = el('input', {
       class: 'form-input cx-input', type: 'text', inputMode: 'decimal', autocomplete: 'off', value: escrever(r.valor), placeholder: '0,00', 'aria-label': 'Valor da retirada',
@@ -55,10 +58,12 @@ export function blocoRetiradas({ valores, pessoas, lerValor, aoMudar }) {
       ler: () => {
         const n = lerValor(valor.value);
         if (!tipo.value && !descricao.value.trim() && n === null) return null;
-        const p = pessoas.find((x) => x.pessoa_id === pessoa.value);
+        const p = semCadastro ? null : pessoas.find((x) => x.pessoa_id === pessoa.value);
+        const digitado = semCadastro ? pessoa.value.trim() : '';
         return {
           tipo: tipo.value, valor: n, descricao: descricao.value.trim(),
           ...(tipo.value === 'vale' && p ? { pessoa_id: p.pessoa_id, pessoa: p.nome } : {}),
+          ...(tipo.value === 'vale' && digitado ? { pessoa: digitado } : {}),
         };
       },
       foco: (onde) => (onde === 'pessoa' ? pessoa : !tipo.value ? tipo : valor).focus(),
@@ -88,6 +93,7 @@ export function blocoRetiradas({ valores, pessoas, lerValor, aoMudar }) {
     preencher: (itens) => {
       linhas.splice(0).forEach((l) => l.linha.remove());
       for (const r of itens) {
+        if (semCadastro) { novaLinha(r); continue; }
         const p = r.tipo === 'vale' ? acharPessoa(r.pessoa, pessoas) : null;
         novaLinha({ ...r, pessoa_id: p?.pessoa_id, duvida: r.tipo === 'vale' && !p ? [r.duvida, `escolha o funcionário (no PDF: "${r.pessoa || '—'}")`].filter(Boolean).join('; ') : r.duvida });
       }
@@ -100,7 +106,7 @@ export function blocoRetiradas({ valores, pessoas, lerValor, aoMudar }) {
         if (!r) continue;
         if (!r.tipo) { l.foco(); return { problema: 'Escolha o tipo de cada retirada.' }; }
         if (r.valor === null || Number.isNaN(r.valor) || r.valor < 0) { l.foco(); return { problema: 'Digite o valor de cada retirada.' }; }
-        if (r.tipo === 'vale' && !r.pessoa_id) { l.foco('pessoa'); return { problema: 'Escolha o funcionário de cada vale.' }; }
+        if (r.tipo === 'vale' && !(semCadastro ? r.pessoa : r.pessoa_id)) { l.foco('pessoa'); return { problema: semCadastro ? 'Escreva o nome do funcionário de cada vale.' : 'Escolha o funcionário de cada vale.' }; }
         itens.push(r);
       }
       return { itens };

@@ -6,12 +6,14 @@
 // - Consumos: fiado de funcionário na Saipos (consumos_fiado). Cada cadastro de cliente é ligado uma vez a um
 //   funcionário (consumo_clientes); comanda geral e "Consumidor não identificado" são divididos à mão (consumo_atribuicoes).
 // "Copiar para o contador" junta tudo num texto para o WhatsApp.
+// Em SP a equipe não tem cadastro no sistema (dono, 12/12/2026): o registro leva o nome digitado, os vales seguem o nome
+// escrito na retirada, os consumos seguem o cadastro de cliente da Saipos e a quebra vai para "Atendente".
 import { supabase } from './supabase.js';
 import { el, avisar } from './util.js';
 import { somarDias, dataCurta, hoje } from './rotina-tarefas.js';
 import { nomeMes } from './meses.js';
 import { lerValor } from './caixa.js';
-import { blocoQuebra } from './quebra.js';
+import { blocoQuebra, SEM_CADASTRO, ATENDENTE } from './quebra.js';
 
 const BUCKET = 'rotina';
 const LIMITE_MB = 20;
@@ -19,6 +21,8 @@ const brl = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFract
 const escrever = (v) => Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const centavos = (v) => Math.round(Number(v || 0) * 100) / 100;
 const fimDoMes = (mes) => somarDias(somarDias(`${mes}-01`, 32).slice(0, 7) + '-01', -1);
+const normal = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '').trim().toLowerCase().replace(/\s+/g, ' ');
+const chaveNome = (s) => 'nome:' + normal(s);
 const diasEntre = (de, ate) => Math.round((Date.parse(ate) - Date.parse(de)) / 86400000) + 1;
 
 export const TIPOS_FOLHA = [
@@ -31,7 +35,7 @@ export const TIPOS_FOLHA = [
 const NOME_TIPO = Object.fromEntries(TIPOS_FOLHA);
 
 // Consumos no fiado + vales do caixa, por pessoa; e o que ainda falta atribuir.
-export function calcularConsumos({ vendas, clientes, atribuicoes, fechados }) {
+export function calcularConsumos({ vendas, clientes, atribuicoes, fechados, semCadastro = false }) {
   const ligado = new Map(clientes.map((c) => [String(c.cliente_id), c]));
   const porVenda = new Map();
   for (const a of atribuicoes) {
@@ -46,8 +50,18 @@ export function calcularConsumos({ vendas, clientes, atribuicoes, fechados }) {
   };
   const semDono = new Map();
   const dividir = [];
+  const nomes = new Map();
+  const semCliente = [];
   for (const v of vendas) {
     if (v.cancelada || !(Number(v.valor_func) > 0)) continue;
+    if (semCadastro) {
+      // Sem equipe cadastrada: cada cadastro de cliente da Saipos é uma pessoa ("Malu QUEIJO").
+      if (v.cliente_id == null) { semCliente.push(v); continue; }
+      const k = 'cliente:' + v.cliente_id;
+      nomes.set(k, v.cliente_nome || `Cliente ${v.cliente_id}`);
+      somar(k, 'consumos', v.valor_func);
+      continue;
+    }
     const c = v.cliente_id != null ? ligado.get(String(v.cliente_id)) : null;
     if (c?.pessoa_id) { somar(c.pessoa_id, 'consumos', v.valor_func); continue; }
     if (v.cliente_id != null && !c) {
@@ -64,9 +78,12 @@ export function calcularConsumos({ vendas, clientes, atribuicoes, fechados }) {
     else if (falta <= -0.01) dividir.push({ ...v, feitas, falta, passou: true });
   }
   for (const x of fechados) for (const r of x.valores?.retiradas_lista ?? []) {
-    if (r.tipo === 'vale' && r.pessoa_id) somar(r.pessoa_id, 'vales', r.valor);
+    if (r.tipo !== 'vale') continue;
+    if (r.pessoa_id) somar(r.pessoa_id, 'vales', r.valor);
+    else if (semCadastro && r.pessoa) { nomes.set(chaveNome(r.pessoa), r.pessoa.trim()); somar(chaveNome(r.pessoa), 'vales', r.valor); }
   }
   return {
+    nomes, semCliente,
     pessoas: [...pessoas.values()],
     semDono: [...semDono.values()],
     dividir: dividir.sort((a, b) => a.data.localeCompare(b.data)),
@@ -121,7 +138,7 @@ export function telaFolha(alvo, ctx) {
     const inicio = `${mes}-01`, fim = fimDoMes(mes);
     const ontem = somarDias(hoje(), -1);
     const [regR, vinc, caixasR, vendasR, clientesR] = await Promise.all([
-      supabase.from('folha_registros').select('id, pessoa_id, tipo, data, ate, minutos, observacao, anexo')
+      supabase.from('folha_registros').select('id, pessoa_id, nome, tipo, data, ate, minutos, observacao, anexo')
         .eq('unidade', unidade).gte('data', inicio).lte('data', fim).order('data'),
       supabase.from('pessoa_unidades').select('pessoa_id, papel, ativo, pessoas(nome, ativo)').eq('unidade', unidade),
       supabase.from('caixa_fechamentos').select('dia, status, resultado, valores').eq('unidade', unidade)
@@ -160,8 +177,13 @@ export function telaFolha(alvo, ctx) {
       el('option', { value: '' }, 'Escolha o funcionário'),
       escolhiveis.map((p) => el('option', { value: p.pessoa_id }, p.nome)), extra);
 
-    const cons = calcularConsumos({ vendas, clientes, atribuicoes: atribR.data ?? [], fechados });
-    const pendentes = cons.semDono.length + cons.dividir.length;
+    const semCadastro = SEM_CADASTRO.includes(unidade);
+    const cons = calcularConsumos({ vendas, clientes, atribuicoes: atribR.data ?? [], fechados, semCadastro });
+    for (const [k, n] of cons.nomes) nome.set(k, n);
+    nome.set(ATENDENTE.pessoa_id, ATENDENTE.nome);
+    const chaveDe = (r) => r.pessoa_id ?? (r.nome ? chaveNome(r.nome) : null);
+    for (const r of registros) if (!r.pessoa_id && r.nome) nome.set(chaveNome(r.nome), r.nome.trim());
+    const pendentes = cons.semDono.length + cons.dividir.length + cons.semCliente.length;
     const quebra = await blocoQuebra({ ctx, mes, fechados, diasSemFechar: diasCaixa - fechados.length, aoMudar: carregar });
 
     // Tudo por pessoa, para a tabela e o texto.
@@ -170,10 +192,10 @@ export function telaFolha(alvo, ctx) {
       if (!porPessoa.has(id)) porPessoa.set(id, { registros: [], quebra: 0, vales: 0, consumos: 0 });
       return porPessoa.get(id);
     };
-    for (const r of registros) if (r.pessoa_id) da(r.pessoa_id).registros.push(r);
+    for (const r of registros) if (chaveDe(r)) da(chaveDe(r)).registros.push(r);
     for (const q of quebra.pessoas) if (q.total > 0) da(q.pessoa_id).quebra = q.total;
     for (const p of cons.pessoas) { if (p.vales > 0) da(p.pessoa_id).vales = p.vales; if (p.consumos > 0) da(p.pessoa_id).consumos = p.consumos; }
-    const gerais = registros.filter((r) => !r.pessoa_id);
+    const gerais = registros.filter((r) => !chaveDe(r));
     const texto = textoContador({ titulo: `Variáveis da folha — ${ctx.unidade.nome || unidade} — ${nomeMes(mes)}`, nomes: nome, porPessoa, gerais });
 
     // ----- Copiar para o contador -----
@@ -188,7 +210,11 @@ export function telaFolha(alvo, ctx) {
     });
 
     // ----- Registrar -----
-    const pessoaEl = selPessoa('Funcionário', [el('option', { value: 'geral' }, 'Observação geral (sem funcionário)')]);
+    const pessoaEl = semCadastro
+      ? el('input', { class: 'form-input', type: 'text', maxLength: 80, list: 'fl-nomes', autocomplete: 'off', placeholder: 'Nome (vazio = observação geral)', 'aria-label': 'Funcionário' })
+      : selPessoa('Funcionário', [el('option', { value: 'geral' }, 'Observação geral (sem funcionário)')]);
+    const listaNomes = semCadastro && el('datalist', { id: 'fl-nomes' },
+      [...new Set([...nome.entries()].filter(([k]) => k.startsWith('nome:') || k.startsWith('cliente:')).map(([, n]) => n))].sort().map((n) => el('option', { value: n })));
     const tipoEl = el('select', { class: 'form-input', 'aria-label': 'Tipo' }, TIPOS_FOLHA.map(([id, n]) => el('option', { value: id }, n)));
     const padraoData = mes === mesAtual ? hoje() : inicio;
     const dataEl = el('input', { class: 'form-input', type: 'date', value: padraoData, min: inicio, max: fim, 'aria-label': 'Dia' });
@@ -208,13 +234,14 @@ export function telaFolha(alvo, ctx) {
       obsEl.placeholder = t === 'observacao' ? 'Escreva a observação para o contador' : 'Observação (opcional)';
     };
     tipoEl.addEventListener('change', ajustar);
-    pessoaEl.addEventListener('change', () => { if (pessoaEl.value === 'geral') { tipoEl.value = 'observacao'; ajustar(); } });
+    pessoaEl.addEventListener('change', () => { if (pessoaEl.value === 'geral' || (semCadastro && !pessoaEl.value.trim())) { tipoEl.value = 'observacao'; ajustar(); } });
     ajustar();
     const registrar = el('button', { type: 'button', class: 'btn-sec btn-forte' }, 'Registrar');
     registrar.addEventListener('click', async () => {
       const t = tipoEl.value;
-      const geral = pessoaEl.value === 'geral';
-      if (!pessoaEl.value) return avisar('Escolha o funcionário.', 'erro');
+      const digitado = semCadastro ? pessoaEl.value.trim() : '';
+      const geral = semCadastro ? !digitado : pessoaEl.value === 'geral';
+      if (!semCadastro && !pessoaEl.value) return avisar('Escolha o funcionário.', 'erro');
       if (geral && t !== 'observacao') return avisar('Sem funcionário, só dá para registrar uma observação.', 'erro');
       if (!dataEl.value || dataEl.value < inicio || dataEl.value > fim) return avisar(`Escolha um dia de ${nomeMes(mes)}.`, 'erro');
       const ate = !campoAte.hidden && ateEl.value ? ateEl.value : null;
@@ -235,11 +262,12 @@ export function telaFolha(alvo, ctx) {
         if (error) { registrar.disabled = false; return avisar('Não foi possível enviar o arquivo: ' + error.message, 'erro'); }
       }
       const { error } = await supabase.from('folha_registros').insert({
-        unidade, pessoa_id: geral ? null : pessoaEl.value, tipo: t, data: dataEl.value, ate, minutos, observacao: obs || null, anexo,
+        unidade, pessoa_id: geral || semCadastro ? null : pessoaEl.value, nome: digitado || null, tipo: t, data: dataEl.value, ate, minutos, observacao: obs || null, anexo,
       });
       registrar.disabled = false;
       if (error) return avisar('Não foi possível registrar: ' + error.message, 'erro');
       avisar('Registro salvo.');
+      if (semCadastro) pessoaEl.value = '';
       obsEl.value = ''; minEl.value = ''; ateEl.value = ''; arqEl.value = '';
       carregar();
     });
@@ -352,7 +380,7 @@ export function telaFolha(alvo, ctx) {
         el('h3', { class: 'section-title' }, 'Registrar'),
         el('p', { class: 'section-desc' }, 'Faltas, atrasos, atestados, feriados trabalhados e observações para a folha, conforme acontecem.'),
         el('div', { class: 'fl-form' },
-          el('label', { class: 'qb-campo' }, 'Funcionário', pessoaEl),
+          el('label', { class: 'qb-campo' }, 'Funcionário', pessoaEl, listaNomes),
           el('label', { class: 'qb-campo' }, 'Tipo', tipoEl),
           campoData, campoAte, campoMin, campoArq,
           el('label', { class: 'qb-campo fl-obs' }, 'Observação', obsEl),
@@ -364,7 +392,14 @@ export function telaFolha(alvo, ctx) {
           el('p', { class: 'cs-titulo' }, el('strong', {}, 'Observações gerais')),
           el('ul', { class: 'qb-lista' }, gerais.map(itemRegistro)))),
       quebra.elemento,
-      el('section', { class: 'qb' },
+      semCadastro && el('section', { class: 'qb' },
+        el('h3', { class: 'section-title' }, `Consumos sem cadastro (${cons.semCliente.length})`),
+        el('p', { class: 'section-desc' }, 'Os consumos aparecem pelo cadastro de cliente da Saipos (nome QUEIJO). Estes foram lançados sem cliente: '
+          + 'registre acima, como observação com o nome de quem consumiu, para entrarem no texto.'),
+        cons.semCliente.length
+          ? el('ul', { class: 'qb-lista' }, cons.semCliente.map((v) => el('li', {}, `${dataCurta(v.data)} · ${v.cliente_nome || 'Consumidor não identificado'} · ${brl(v.valor_func)}`)))
+          : el('p', { class: 'rt-vazio' }, 'Nenhum neste mês.')),
+      !semCadastro && el('section', { class: 'qb' },
         el('h3', { class: 'section-title' }, `Consumos a atribuir (${pendentes})`),
         el('p', { class: 'section-desc' }, 'Fiado de funcionário na Saipos que o sistema ainda não sabe de quem é. Cadastro de cliente: escolha o funcionário uma vez só. '
           + 'Comanda geral ou "Consumidor não identificado": divida cada venda entre quem consumiu.'),

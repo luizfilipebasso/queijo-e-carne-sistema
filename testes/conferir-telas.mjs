@@ -11,14 +11,15 @@ const BASE = 'http://localhost:5173';
 // [descrição, parâmetros, abas esperadas (na ordem)]
 const CASOS = [
   ['dono em SM', 'papel=dono&un=SM', ['painel', 'indicadores', 'comparar', 'rotina', 'links', 'metas', 'pessoas']],
-  ['dono em SP, mês encerrado', 'papel=dono&un=SP&enc=1', ['painel', 'indicadores', 'comparar', 'rotina', 'links', 'metas', 'pessoas']],
+  ['dono em SP, mês encerrado', 'papel=dono&un=SP&enc=1', ['painel', 'comparar', 'rotina', 'pessoas']],
   ['dono em SM, mês fechado', 'papel=dono&un=SM&fech=1', ['painel', 'indicadores', 'comparar', 'rotina', 'links', 'metas', 'pessoas']],
   ['administrativo em SM', 'papel=administrativo&un=SM', ['rotina', 'painel', 'links']],
+  ['administrativo em SP', 'papel=administrativo&un=SP', ['rotina', 'painel']],
   ['gerente em SM', 'papel=gerente&un=SM', ['painel', 'indicadores', 'etiquetas', 'links']],
-  ['gerente em SP, sem avisos', 'papel=gerente&un=SP&semavisos=1', ['painel', 'indicadores', 'etiquetas', 'links']],
+  ['gerente em SP, sem avisos', 'papel=gerente&un=SP&semavisos=1', ['painel', 'etiquetas']],
   ['Cozinha em SM, projeção de burgers', 'papel=funcionario&un=SM&setor=cozinha&bv=6000', ['indicadores', 'etiquetas', 'links']],
   ['Atendimento em SM', 'papel=funcionario&un=SM&setor=atendimento', ['indicadores', 'etiquetas', 'links']],
-  ['Atendimento em SP, mês fechado', 'papel=funcionario&un=SP&setor=atendimento&fech=1', ['indicadores', 'etiquetas', 'links']],
+  ['Atendimento em SP, mês fechado', 'papel=funcionario&un=SP&setor=atendimento&fech=1', ['etiquetas']],
   ['Produção em SM', 'papel=funcionario&un=SM&setor=producao', ['etiquetas', 'indicadores', 'links']],
 ];
 const TELAS = [['computador', { width: 1280, height: 800 }], ['celular', { width: 400, height: 800 }]];

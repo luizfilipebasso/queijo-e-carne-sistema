@@ -4,6 +4,9 @@
 // - No primeiro mês do calendário (o mês em que entrou) a atendente fica de fora.
 // - Quem está de férias no dia da falta fica de fora daquele dia; as outras dividem.
 // - Sobras não abatem faltas.
+// - Unidades sem a equipe cadastrada no sistema (SP; dono, 12/12/2026): a falta toda vai para "Atendente".
+export const SEM_CADASTRO = ['SP'];
+export const ATENDENTE = { pessoa_id: 'atendente', nome: 'Atendente' };
 import { supabase } from './supabase.js';
 import { el, avisar } from './util.js';
 import { somarDias, dataCurta, hoje } from './rotina-tarefas.js';
@@ -62,7 +65,14 @@ export async function blocoQuebra({ ctx, mes, fechados, diasSemFechar, aoMudar }
   const nome = new Map(vinculos.map((v) => [v.pessoa_id, v.pessoas?.nome || '—']));
   const ferias = fer.data ?? [];
   const faltas = fechados.filter((x) => Number(x.resultado) < 0).map((x) => ({ dia: x.dia, valor: -Number(x.resultado) }));
-  const { pessoas, primeiroMes, semNinguem } = dividirQuebra({ faltas, vinculos, ferias, mes });
+  const semCadastro = SEM_CADASTRO.includes(unidade);
+  const { pessoas, primeiroMes, semNinguem } = semCadastro
+    ? { pessoas: [], primeiroMes: [], semNinguem: [] }
+    : dividirQuebra({ faltas, vinculos, ferias, mes });
+  if (semCadastro && faltas.length) {
+    nome.set(ATENDENTE.pessoa_id, ATENDENTE.nome);
+    pessoas.push({ pessoa_id: ATENDENTE.pessoa_id, total: Math.round(faltas.reduce((s, f) => s + f.valor, 0) * 100) / 100, dias: faltas.length });
+  }
   pessoas.sort((a, b) => nome.get(a.pessoa_id).localeCompare(nome.get(b.pessoa_id), 'pt-BR'));
   const emAndamento = mes >= hoje().slice(0, 7);
 
@@ -88,8 +98,10 @@ export async function blocoQuebra({ ctx, mes, fechados, diasSemFechar, aoMudar }
 
   const elemento = el('section', { class: 'qb' },
     el('h3', { class: 'section-title' }, 'Quebra de caixa'),
-    el('p', { class: 'section-desc' }, 'As faltas dos caixas fechados divididas entre as atendentes. Sobras não abatem faltas. '
-      + 'Quem está no primeiro mês ou de férias no dia fica de fora, e as outras dividem.'),
+    el('p', { class: 'section-desc' }, semCadastro
+      ? 'As faltas dos caixas fechados do mês, somadas para a atendente. Sobras não abatem faltas.'
+      : 'As faltas dos caixas fechados divididas entre as atendentes. Sobras não abatem faltas. '
+        + 'Quem está no primeiro mês ou de férias no dia fica de fora, e as outras dividem.'),
     emAndamento && el('p', { class: 'qb-nota' }, 'Mês em andamento: o valor ainda pode mudar.'),
     diasSemFechar > 0 && el('p', { class: 'qb-nota' }, `${diasSemFechar} ${diasSemFechar === 1 ? 'dia ainda não tem' : 'dias ainda não têm'} caixa fechado.`),
     pessoas.length
@@ -97,12 +109,12 @@ export async function blocoQuebra({ ctx, mes, fechados, diasSemFechar, aoMudar }
         el('thead', {}, el('tr', {}, el('th', {}, 'Atendente'), el('th', {}, 'Dias com falta'), el('th', {}, 'Desconto'))),
         el('tbody', {}, pessoas.map((p) => el('tr', {},
           el('td', {}, nome.get(p.pessoa_id)), el('td', {}, String(p.dias)), el('td', {}, brl(p.total))))))
-      : el('p', { class: 'rt-vazio' }, 'Nenhuma atendente para dividir neste mês.'),
+      : el('p', { class: 'rt-vazio' }, semCadastro ? 'Nenhuma falta de caixa neste mês.' : 'Nenhuma atendente para dividir neste mês.'),
     primeiroMes.length > 0 && el('p', { class: 'qb-nota' }, 'Fora por ser o primeiro mês: ',
       primeiroMes.map((v) => `${nome.get(v.pessoa_id)} (entrou em ${dataCurta(v.data_inicio)})`).join(', '), '.'),
     semNinguem.length > 0 && el('p', { class: 'aviso aviso-erro' }, 'Faltas sem ninguém para dividir (todas fora): ',
       semNinguem.map((x) => `${dataCurta(x.dia)} ${brl(x.valor)}`).join(', '), '.'),
-    el('details', { class: 'qb-ferias' },
+    !semCadastro && el('details', { class: 'qb-ferias' },
       el('summary', {}, `Férias neste mês (${ferias.length})`),
       ferias.length
         ? el('ul', { class: 'qb-lista' }, ferias.map((f) => {
