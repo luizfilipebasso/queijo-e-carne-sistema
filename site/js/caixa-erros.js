@@ -77,8 +77,8 @@ export function blocoErros({ valores, lancado }) {
   (valores.erros ?? []).forEach((e) => novaLinha(e));
 
   const elemento = el('fieldset', { class: 'cx-bloco ce' }, el('legend', {}, 'Erros do dia'),
-    el('p', { class: 'cx-dica cx-dica-grupo' }, 'Cada erro com setor, o que aconteceu e o custo. Ao fechar o caixa, os totais vão para Lançamentos › Erros do dia.'),
-    lancado && el('p', { class: 'ce-lancado' }, `Já lançado em Lançamentos para este dia: Cozinha ${lancado.erros_cozinha} (${brl(lancado.custo_cozinha)}) · Atendimento ${lancado.erros_atendimento} (${brl(lancado.custo_atendimento)}). Ao fechar o caixa, a lista abaixo substitui esses números.`),
+    el('p', { class: 'cx-dica cx-dica-grupo' }, 'Cada erro com setor, o que aconteceu e o custo. Ao fechar o caixa, os totais vão para o Desempenho.'),
+    lancado && el('p', { class: 'ce-lancado' }, `Já lançado para este dia: Cozinha ${lancado.erros_cozinha} (${brl(lancado.custo_cozinha)}) · Atendimento ${lancado.erros_atendimento} (${brl(lancado.custo_atendimento)}). Ao fechar o caixa, a lista abaixo substitui esses números.`),
     lista,
     el('button', { type: 'button', class: 'btn-link ce-incluir', onclick: () => novaLinha().foco() }, '+ Incluir um erro'),
     totais,

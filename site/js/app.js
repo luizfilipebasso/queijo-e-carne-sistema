@@ -1,7 +1,6 @@
 import { supabase } from './supabase.js';
 import { el, limpar, ROTULO_PAPEL, ROTULO_SETOR, primeiroNome, avisar } from './util.js';
 import { telaPessoas } from './pessoas.js';
-import { telaLancamentos } from './lancamentos.js';
 import { telaPainel } from './painel.js';
 import { telaIndicadores } from './indicadores.js';
 import { telaComparar } from './comparar.js';
@@ -144,10 +143,11 @@ function abasDe(ctx) {
   if (ctx.papel === 'administrativo') return [['rotina', 'Rotina'], ['painel', 'Painel'], ...comparar, ['links', 'Links importantes']];
   // Etiquetas: liberada também para dono e gerente (dono, 08/10/2026).
   // Links importantes também para dono e gerente: são eles que enviam os PDFs (dono, 15/10/2026).
-  const abas = [['painel', 'Painel'], ['indicadores', 'Desempenho'], ...comparar, ['lancamentos', 'Lançamentos'], ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
+  const abas = [['painel', 'Painel'], ['indicadores', 'Desempenho'], ...comparar, ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
   // Metas (só o dono; dono, 10/11/2026): muda metas e prêmios da unidade "a partir do mês tal".
   // Rotina do administrativo: o dono acompanha e cobre as ausências (dono, 03/12/2026).
-  if (ctx.papel === 'dono') abas.splice(abas.findIndex(([a]) => a === 'lancamentos') + 1, 0, ['rotina', 'Rotina']);
+  // A aba Lançamentos saiu (dono, 12/12/2026): erros, notas, CMV e nutricionista são lançados na Rotina.
+  if (ctx.papel === 'dono') abas.splice(abas.findIndex(([a]) => a === 'etiquetas'), 0, ['rotina', 'Rotina']);
   if (ctx.papel === 'dono') abas.push(['metas', 'Metas'], ['pessoas', 'Pessoas']);
   // O dono não usa as Etiquetas (dono, 03/12/2026): a aba sai do acesso dele. No "Ver como" ela continua aparecendo.
   if (ctx.papel === 'dono') abas.splice(abas.findIndex(([a]) => a === 'etiquetas'), 1);
@@ -186,7 +186,6 @@ function montarSistema(ctx) {
         `Você indicou o setor ${ROTULO_SETOR[ctx.vinculo.setor_indicado] || '—'}. Aguardando o dono confirmar.`));
     }
     if (id === 'pessoas') telaPessoas(conteudo, ctx);
-    else if (id === 'lancamentos') telaLancamentos(conteudo, ctx);
     else if (id === 'painel') telaPainel(conteudo, ctx);
     else if (id === 'indicadores') telaIndicadores(conteudo, ctx);
     else if (id === 'comparar') telaComparar(conteudo, ctx);

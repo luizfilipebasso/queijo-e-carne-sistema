@@ -1,6 +1,6 @@
 // Meses que podem ser consultados: do primeiro mês com dados da Saipos até o mês atual.
 // Setembro de 2026 chegou a ser carregado para comparação e foi apagado a pedido do dono (25/10/2026).
-import { hojeBrasil } from './lancamentos.js';
+import { hojeBrasil } from './lancar.js';
 
 export const INICIO_PROJETO = '2026-10-01';
 

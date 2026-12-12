@@ -3,17 +3,19 @@
 //   Marcar como feita grava quem fez e quando; o dono acompanha por aqui e pelo Histórico.
 // - Caixas: os fechamentos do caixa do mês (caixa.js), para ver os anteriores ou fechar um atrasado.
 // - Consumos: fiado da equipe na Saipos + vales, por funcionário no mês (consumos.js).
-// - Histórico: o que foi feito, por quem, quando, com observações e anexos.
+// - Histórico: o que foi feito, por quem, quando, com observações e anexos; e as alterações nos lançamentos.
+// Notas, CMV e nutricionista são lançados dentro das próprias tarefas (lancar.js; antes, aba Lançamentos).
 // - Todas as tarefas: o manual da rotina (quando cada tarefa aparece e como fazer).
 // As tarefas e as regras de dia ficam em rotina-tarefas.js; o banco guarda rotina_execucoes.
 import { supabase } from './supabase.js';
 import { el, avisar, primeiroNome } from './util.js';
 import {
-  TAREFAS, POR_ID, GRUPOS, INICIO_ROTINA, ocorrencias, rotuloReferencia,
+  TAREFAS, POR_ID, GRUPOS, INICIO_ROTINA, ocorrencias, ocorrenciasDoMes, rotuloReferencia,
   hoje, somarDias, diaSemana, nomeDia, dataCurta, dataLonga,
 } from './rotina-tarefas.js';
 import { painelCaixa, telaCaixas } from './caixa.js';
 import { telaConsumos } from './consumos.js';
+import { formLancamento, blocoAlteracoes } from './lancar.js';
 
 const BUCKET = 'rotina';
 const LIMITE_MB = 20;
@@ -71,7 +73,7 @@ function itemTarefa({ ctx, o, exec, aoMudar, atrasada, mostrarRef = true }) {
       exec.status === 'nao_se_aplica' ? 'Não se aplica' : 'Feita',
       ` por ${primeiroNome(exec.feita_por_nome) || '—'}, ${exec.feita_em.slice(0, 10) === hoje() ? 'às ' + hora(exec.feita_em) : diaHora(exec.feita_em)}`);
   } else if (atrasada) {
-    lado = el('span', { class: 'rt-prazo rt-prazo-atraso' }, `Era para ${nomeDia(o.mostrar)}, ${dataCurta(o.mostrar)}`);
+    lado = el('span', { class: 'rt-prazo rt-prazo-atraso' }, t.regra === 'no_mes' ? `Era até ${dataCurta(o.prazo)}` : `Era para ${nomeDia(o.mostrar)}, ${dataCurta(o.mostrar)}`);
   } else if (t.prazo) {
     lado = el('span', { class: 'rt-prazo' }, `Até ${t.prazo}`);
   } else if (o.prazo !== o.mostrar) {
@@ -107,6 +109,22 @@ function itemTarefa({ ctx, o, exec, aoMudar, atrasada, mostrarRef = true }) {
       if (!feita) {
         painel.append(el('details', { class: 'rt-passos-det rt-na-det' },
           el('summary', {}, 'A loja não abriu neste dia?'),
+          formularioConclusao({ ctx, tarefa: t, referencia: o.referencia, aoMudar, soNaoSeAplica: true })));
+      }
+      return;
+    }
+    // Notas, CMV e nutricionista: o formulário do lançamento; salvar marca a tarefa (gatilho no banco).
+    if (t.lancamento && exec?.status !== 'nao_se_aplica') {
+      painel.append(el('details', { class: 'rt-passos-det' }, el('summary', {}, 'Passo a passo'),
+        el('ol', { class: 'rt-passos' }, t.passos.map((p) => el('li', {}, p)))));
+      const lugar = el('div');
+      painel.append(lugar);
+      formLancamento({ ctx, tipo: t.lancamento, referencia: o.referencia, visita: t.visita, aoSalvar: aoMudar })
+        .then((f) => lugar.append(f))
+        .catch((e) => lugar.append(el('p', { class: 'aviso aviso-erro' }, 'Erro ao abrir o lançamento: ' + e.message)));
+      if (!feita) {
+        painel.append(el('details', { class: 'rt-passos-det rt-na-det' },
+          el('summary', {}, t.lancamento === 'nutri' ? 'Não houve relatório neste mês?' : 'Não se aplica?'),
           formularioConclusao({ ctx, tarefa: t, referencia: o.referencia, aoMudar, soNaoSeAplica: true })));
       }
       return;
@@ -205,9 +223,12 @@ async function telaHoje(alvo, ctx, recarregar) {
   const proxAte = somarDias(dia, 10);
 
   const de = [inicioAtraso, segunda].sort()[0];
+  // Tarefas sem dia fixo (nutricionista): as deste mês e as do mês passado que ficaram sem fazer.
+  const mesAtual = dia.slice(0, 8) + '01';
+  const mesPassado = somarDias(mesAtual, -1).slice(0, 8) + '01';
   const { data: execs, error } = await supabase.from('rotina_execucoes').select('*')
     .eq('unidade', unidade).eq('sob_demanda', false)
-    .gte('referencia', somarDias(de, -3)).lte('referencia', somarDias(proxAte, 31));
+    .gte('referencia', [somarDias(de, -3), mesPassado].sort()[0]).lte('referencia', somarDias(proxAte, 31));
   if (error) {
     alvo.append(el('section', {}, el('p', { class: 'aviso aviso-erro' }, 'Erro ao carregar a rotina: ' + error.message)));
     return;
@@ -219,6 +240,8 @@ async function telaHoje(alvo, ctx, recarregar) {
   const atrasadas = inicioAtraso <= somarDias(dia, -1)
     ? ocorrencias(inicioAtraso, somarDias(dia, -1)).filter((o) => !exec(o) && o.prazo < dia)
     : [];
+  const doMes = ocorrenciasDoMes(mesAtual);
+  if (somarDias(mesAtual, -1) >= INICIO_ROTINA) atrasadas.push(...ocorrenciasDoMes(mesPassado).filter((o) => !exec(o)));
   const pendentesHoje = deHoje.filter((o) => !exec(o)).length;
 
   // Tarefas de hoje: as do caixa agrupadas pelo dia do caixa; as outras num grupo só.
@@ -245,6 +268,9 @@ async function telaHoje(alvo, ctx, recarregar) {
     [...grupos].map(([nome, lista]) => el('div', { class: 'rt-grupo' },
       el('h3', { class: 'rt-grupo-titulo' }, nome),
       lista.map((o) => itemTarefa({ ctx, o, exec: exec(o), aoMudar: recarregar, mostrarRef: o.tarefa.regra !== 'caixa' })))),
+    el('div', { class: 'rt-grupo' },
+      el('h3', { class: 'rt-grupo-titulo' }, 'Neste mês, sem dia fixo'),
+      doMes.map((o) => itemTarefa({ ctx, o, exec: exec(o), aoMudar: recarregar, mostrarRef: false }))),
     !deHoje.length && !atrasadas.length && el('p', { class: 'rt-vazio' },
       [0, 6].includes(diaSemana(dia)) ? 'Fim de semana: a rotina volta na segunda.' : 'Sem tarefas para hoje. Veja ao lado o que vem nos próximos dias.'),
   );
@@ -340,7 +366,8 @@ async function telaHistorico(alvo, ctx) {
         el('h2', { class: 'section-title' }, 'Histórico da rotina'),
         el('p', { class: 'section-desc' }, 'Os 100 registros mais recentes desta unidade, do mais novo para o mais antigo.')),
       filtro),
-    lista));
+    lista),
+  blocoAlteracoes(ctx));
   carregar();
 }
 

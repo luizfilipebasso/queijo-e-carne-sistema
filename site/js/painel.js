@@ -1,7 +1,7 @@
 // Tela Painel (dono e gerente): vendas do mês vindas da Saipos.
 import { supabase } from './supabase.js';
 import { el } from './util.js';
-import { dataBR } from './lancamentos.js';
+import { dataBR } from './lancar.js';
 import { rotuloMes } from './meses.js';
 import { icone } from './icones.js';
 import { blocoAvisos } from './avisos.js';

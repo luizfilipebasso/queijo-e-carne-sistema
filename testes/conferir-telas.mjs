@@ -10,12 +10,12 @@ import { chromium } from 'playwright';
 const BASE = 'http://localhost:5173';
 // [descrição, parâmetros, abas esperadas (na ordem)]
 const CASOS = [
-  ['dono em SM', 'papel=dono&un=SM', ['painel', 'indicadores', 'comparar', 'lancamentos', 'rotina', 'links', 'metas', 'pessoas']],
-  ['dono em SP, mês encerrado', 'papel=dono&un=SP&enc=1', ['painel', 'indicadores', 'comparar', 'lancamentos', 'rotina', 'links', 'metas', 'pessoas']],
-  ['dono em SM, mês fechado', 'papel=dono&un=SM&fech=1', ['painel', 'indicadores', 'comparar', 'lancamentos', 'rotina', 'links', 'metas', 'pessoas']],
+  ['dono em SM', 'papel=dono&un=SM', ['painel', 'indicadores', 'comparar', 'rotina', 'links', 'metas', 'pessoas']],
+  ['dono em SP, mês encerrado', 'papel=dono&un=SP&enc=1', ['painel', 'indicadores', 'comparar', 'rotina', 'links', 'metas', 'pessoas']],
+  ['dono em SM, mês fechado', 'papel=dono&un=SM&fech=1', ['painel', 'indicadores', 'comparar', 'rotina', 'links', 'metas', 'pessoas']],
   ['administrativo em SM', 'papel=administrativo&un=SM', ['rotina', 'painel', 'links']],
-  ['gerente em SM', 'papel=gerente&un=SM', ['painel', 'indicadores', 'lancamentos', 'etiquetas', 'links']],
-  ['gerente em SP, sem avisos', 'papel=gerente&un=SP&semavisos=1', ['painel', 'indicadores', 'lancamentos', 'etiquetas', 'links']],
+  ['gerente em SM', 'papel=gerente&un=SM', ['painel', 'indicadores', 'etiquetas', 'links']],
+  ['gerente em SP, sem avisos', 'papel=gerente&un=SP&semavisos=1', ['painel', 'indicadores', 'etiquetas', 'links']],
   ['Cozinha em SM, projeção de burgers', 'papel=funcionario&un=SM&setor=cozinha&bv=6000', ['indicadores', 'etiquetas', 'links']],
   ['Atendimento em SM', 'papel=funcionario&un=SM&setor=atendimento', ['indicadores', 'etiquetas', 'links']],
   ['Atendimento em SP, mês fechado', 'papel=funcionario&un=SP&setor=atendimento&fech=1', ['indicadores', 'etiquetas', 'links']],

@@ -1,7 +1,7 @@
 // Aba Links importantes: atalhos da unidade (todos os cadastros).
 // - Link do Google Drive (ex.: Planilha de consumos): campo "url", cadastrado por SQL a pedido do dono.
 // - PDF guardado no sistema (Escala mensal, Guia de montagem): campo "arquivo"; dono e gerente enviam por aqui.
-// - Relatórios da Nutricionista: os 2 PDFs do mês mais recente, enviados em Lançamentos (dono, 15/10/2026).
+// - Relatórios da Nutricionista: os 2 PDFs do mês mais recente, enviados na Rotina (dono, 15/10/2026; antes em Lançamentos).
 import { supabase } from './supabase.js';
 import { el, avisar } from './util.js';
 import { icone } from './icones.js';
@@ -91,7 +91,7 @@ export async function telaLinks(conteudo, ctx) {
   conteudo.append(el('section', { class: 'sec-links' },
     cabecalho(`Links importantes · ${ctx.unidade.nome}`, null, 'link'),
     el('p', { class: 'section-desc' }, podeEnviar
-      ? 'Toque para abrir. Os PDFs ficam guardados no sistema; use "Enviar PDF" para trocar. Os relatórios da nutricionista são enviados em Lançamentos.'
+      ? 'Toque para abrir. Os PDFs ficam guardados no sistema; use "Enviar PDF" para trocar. Os relatórios da nutricionista são enviados na Rotina.'
       : 'Toque para abrir. Os PDFs abrem direto; a planilha abre no Google Drive com o mesmo e-mail que você usa aqui.'),
     el('div', { class: 'link-lista' }, itens),
   ));

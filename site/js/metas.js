@@ -4,7 +4,7 @@
 // Ligar ou desligar um indicador numa unidade continua sendo por SQL (meta com início em 2099 = desligada).
 import { supabase } from './supabase.js';
 import { el, limpar, avisar } from './util.js';
-import { hojeBrasil, dataBR } from './lancamentos.js';
+import { hojeBrasil, dataBR } from './lancar.js';
 import { nomeMes } from './meses.js';
 import { reais, cabecalho } from './painel.js';
 import { mmss } from './indicadores.js';

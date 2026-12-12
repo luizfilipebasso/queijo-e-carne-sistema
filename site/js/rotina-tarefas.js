@@ -8,7 +8,10 @@
 //   semanal    → nos dias da semana de "dias" (0 = domingo … 6 = sábado).
 //   mensal     → nos dias do mês de "dias". Se cair no fim de semana: "ajuste" antes (sexta) ou depois (segunda).
 //   dia_util   → prazo no N-ésimo dia útil do mês; aparece desde o 1º dia útil.
+//   no_mes     → uma vez no mês, sem dia fixo: fica pendente o mês inteiro (prazo no último dia).
 //   demanda    → não tem dia: o assistente registra quando acontece.
+// "lancamento" (notas, cmv, nutri): a tarefa abre o formulário do lançamento (lancar.js); salvar marca a
+// tarefa como feita (gatilho no banco). Antes esses lançamentos ficavam na aba Lançamentos (dono, 12/12/2026).
 
 export const TAREFAS = [
   // ---------- Todo dia (caixa do dia anterior) ----------
@@ -34,7 +37,7 @@ export const TAREFAS = [
       'Calcular o custo de cada erro: preço de venda dos itens refeitos + o valor pago ao motoboy pela entrega extra (tabela de bairros).',
       'Conferir se as "teles a mais" batem com os erros que tiveram reenvio.',
       'Se o cliente ficou com crédito para o próximo pedido, o custo entra hoje. Anotar o crédito na observação desta tarefa.',
-      'Fechar o caixa: os totais vão sozinhos para Lançamentos › Erros do dia. Dia sem erro: marcar "Nenhum erro neste dia".',
+      'Fechar o caixa: os totais vão sozinhos para o Desempenho. Dia sem erro: marcar "Nenhum erro neste dia".',
     ],
   },
   {
@@ -95,7 +98,44 @@ export const TAREFAS = [
     ],
   },
 
+  {
+    id: 'notas-plataformas', regra: 'semanal', dias: [1], grupo: 'Toda semana', lancamento: 'notas',
+    titulo: 'Notas das plataformas', quando: 'Toda segunda. A nota do mês no Desempenho é a média das segundas.',
+    passos: [
+      'Abrir o portal de cada plataforma e anotar a nota que aparece hoje para a loja (iFood e 99Food).',
+      'Lançar as notas abaixo e salvar: a tarefa fica feita sozinha.',
+      'Errou? Abrir a tarefa de novo, corrigir e salvar.',
+    ],
+  },
+
   // ---------- Todo mês ----------
+  {
+    id: 'cmv', regra: 'mensal', dias: [5, 20], ajuste: 'depois', grupo: 'Todo mês', lancamento: 'cmv',
+    titulo: 'Lançar o CMV da quinzena', quando: 'Dia 5 (2ª quinzena do mês anterior) e dia 20 (1ª quinzena do mês). Se cair no fim de semana, na segunda.',
+    passos: [
+      'Pegar com o financeiro o CMV da quinzena, calculado com os balanços de estoque (dias 1 e 16).',
+      'Lançar o estoque inicial, o estoque final e o CMV (%) e salvar: a tarefa fica feita sozinha.',
+      'O CMV do mês é a média das duas quinzenas. Por isso o mês só pode ser fechado no Desempenho depois do dia 5 do mês seguinte.',
+    ],
+  },
+  {
+    id: 'nutri-1', regra: 'no_mes', visita: 1, grupo: 'Todo mês', lancamento: 'nutri',
+    titulo: '1º relatório da nutricionista', quando: 'Uma vez no mês, quando a nutricionista mandar o relatório (as visitas são surpresa).',
+    passos: [
+      'Quando o PDF chegar no WhatsApp, informar a data da visita e a nota em % (índice de conformidade do relatório).',
+      'Anexar o PDF e salvar: a tarefa fica feita sozinha e o relatório aparece em Links importantes.',
+      'Se ela não vier no mês, usar "Não houve" e explicar.',
+    ],
+  },
+  {
+    id: 'nutri-2', regra: 'no_mes', visita: 2, grupo: 'Todo mês', lancamento: 'nutri',
+    titulo: '2º relatório da nutricionista', quando: 'Uma vez no mês, depois do 1º, quando a nutricionista mandar o relatório.',
+    passos: [
+      'Quando o PDF chegar no WhatsApp, informar a data da visita e a nota em % (índice de conformidade do relatório).',
+      'Anexar o PDF e salvar: a tarefa fica feita sozinha e o relatório aparece em Links importantes.',
+      'Se ela não vier no mês, usar "Não houve" e explicar.',
+    ],
+  },
   {
     id: 'planilhas-cozinha', regra: 'mensal', dias: [1], ajuste: 'antes', grupo: 'Todo mês',
     titulo: 'Planilhas da cozinha', quando: 'Todo dia 1. Se cair no fim de semana, na sexta antes.',
@@ -139,15 +179,6 @@ export const TAREFAS = [
   },
 
   // ---------- Quando acontecer ----------
-  {
-    id: 'nutricionista', regra: 'demanda', grupo: 'Quando acontecer', aba: ['lancamentos', 'Abrir Lançamentos'],
-    titulo: 'Relatório da nutricionista', quando: 'Quando o PDF chegar no WhatsApp (as visitas são surpresa, 2 por mês).',
-    passos: [
-      'Abrir Lançamentos › Nutricionista.',
-      'Informar a visita (1ª ou 2ª), a data e a nota em % (índice de conformidade do relatório).',
-      'Anexar o PDF do relatório e salvar.',
-    ],
-  },
   {
     id: 'mudanca-cardapio', regra: 'demanda', grupo: 'Quando acontecer',
     titulo: 'Mudança de cardápio pedida pelo dono', quando: 'Quando o dono pedir uma mudança de preço ou produto.',
@@ -258,6 +289,20 @@ export function ocorrencias(de, ate) {
 const SEMANA = ['domingo', 'segunda', 'terça', 'quarta', 'quinta', 'sexta', 'sábado'];
 const MESES = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const nomeDia = (iso) => SEMANA[diaSemana(iso)];
+const ultimoDiaDoMes = (mes) => { const [a, m] = mes.split('-').map(Number); return `${mes.slice(0, 8)}${pad(new Date(Date.UTC(a, m, 0)).getUTCDate())}`; };
+
+// Tarefas "no_mes" (sem dia fixo) do mês de "mes" (AAAA-MM-01).
+export function ocorrenciasDoMes(mes) {
+  return TAREFAS.filter((t) => t.regra === 'no_mes')
+    .map((t) => ({ tarefa: t, referencia: mes, mostrar: mes, prazo: ultimoDiaDoMes(mes) }));
+}
+
+// CMV: a tarefa do dia 5 lança a 2ª quinzena do mês anterior; a do dia 20, a 1ª quinzena do mês.
+export function quinzenaDoCmv(referencia) {
+  if (Number(referencia.slice(8, 10)) > 15) return referencia.slice(0, 8) + '01';
+  return somarDias(referencia.slice(0, 8) + '01', -1).slice(0, 8) + '16';
+}
+export const rotuloQuinzena = (inicio) => `${inicio.endsWith('-01') ? '1ª' : '2ª'} quinzena de ${MESES[Number(inicio.slice(5, 7)) - 1]}`;
 export const dataCurta = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 export const dataLonga = (iso) => `${Number(iso.slice(8, 10))} de ${MESES[Number(iso.slice(5, 7)) - 1]}`;
 
@@ -266,6 +311,8 @@ export function rotuloReferencia(o) {
   const t = o.tarefa;
   if (t.regra === 'caixa') return `${nomeDia(o.referencia)}, ${dataCurta(o.referencia)}`;
   if (t.regra === 'dia_util') return `prazo ${nomeDia(o.referencia)}, ${dataCurta(o.referencia)}`;
+  if (t.id === 'cmv') return rotuloQuinzena(quinzenaDoCmv(o.referencia));
+  if (t.regra === 'no_mes') return `de ${MESES[Number(o.referencia.slice(5, 7)) - 1]}`;
   if (t.regra === 'mensal' && o.referencia !== o.mostrar) return `do dia ${dataCurta(o.referencia)} (${nomeDia(o.referencia)})`;
   if (t.id === 'avaliacoes') return diaSemana(o.referencia) === 1 ? 'de sexta a domingo' : 'de segunda a quinta';
   if (t.id === 'folha') return `de ${MESES[(Number(o.referencia.slice(5, 7)) + 10) % 12]}`;

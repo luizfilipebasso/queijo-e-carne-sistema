@@ -1,7 +1,7 @@
 // Tela Comparar (quem gerencia mais de uma unidade): unidades lado a lado e o total delas.
 import { supabase } from './supabase.js';
 import { el } from './util.js';
-import { dataBR } from './lancamentos.js';
+import { dataBR } from './lancar.js';
 import { reais, pct, cabecalho } from './painel.js';
 import { avaliar, mmss } from './indicadores.js';
 

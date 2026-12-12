@@ -2,7 +2,7 @@
 // As metas e os prêmios vêm do banco (tabela metas, por unidade); veja CLAUDE.md.
 import { supabase } from './supabase.js';
 import { el, limpar, avisar } from './util.js';
-import { dataBR } from './lancamentos.js';
+import { dataBR } from './lancar.js';
 import { rotuloMes } from './meses.js';
 import { pct, reais, cabecalho } from './painel.js';
 
@@ -256,7 +256,7 @@ export function renderizarIndicadores(conteudo, d, { titulo, setor = null, fecha
   // Plataformas com meta valendo no mês: SM só iFood (99food ainda não vale); SP iFood, Keeta e 99food (dono, 08/10/2026).
   const plataformas = [['iFood', r.ifood], ['Keeta', r.keeta], ['99food', r.f99]].filter(([, p]) => p.meta);
   const cardNotas = card({
-    titulo: plataformas.length > 1 ? 'Notas das plataformas' : 'Nota do iFood', sub: 'média das quinzenas do mês', publico: rotuloPublico(r.ifood.meta),
+    titulo: plataformas.length > 1 ? 'Notas das plataformas' : 'Nota do iFood', sub: 'média das notas lançadas no mês', publico: rotuloPublico(r.ifood.meta),
     tom: plataformas.some(([, p]) => p.status === 'fora') ? 'fora' : null, premioValor: plataformas.reduce((s, [, p]) => s + p.premio, 0),
     atingido: plataformas.every(([, p]) => p.premio > 0),
     corpo: el('div', {},
