@@ -5,7 +5,6 @@
 // Grava em caixa_fechamentos (rascunho ou fechado). Fechar marca a tarefa da Rotina sozinho (banco).
 import { supabase } from './supabase.js';
 import { el, avisar, primeiroNome } from './util.js';
-import { blocoQuebra } from './quebra.js';
 import { blocoErros, blocoPdf, resumoErros } from './caixa-erros.js';
 import { blocoRetiradas, NOME_TIPO } from './caixa-retiradas.js';
 import { somarDias, nomeDia, dataCurta, dataLonga, hoje } from './rotina-tarefas.js';
@@ -480,7 +479,6 @@ export function telaCaixas(alvo, ctx) {
     const totais = totaisDoMes(fechados);
     const dias = [];
     for (let d = fim; d >= inicio; d = somarDias(d, -1)) dias.push(d);
-    const quebra = await blocoQuebra({ ctx, mes, fechados, diasSemFechar: dias.length - fechados.length, aoMudar: carregar });
 
     corpo.replaceChildren(
       el('div', { class: 'cx-mes-resumo' },
@@ -493,7 +491,6 @@ export function telaCaixas(alvo, ctx) {
         [['Entregadores (dinheiro e Pix)', totais.entregadores], ['Frees pagos com o dinheiro do caixa', totais.free],
           ['Sangrias para o cofre', totais.cofre], ['Vales de funcionários', totais.vale]]
           .map(([nome, valor]) => el('div', { class: 'cx-res-linha' }, el('span', {}, nome), el('span', { class: 'cx-num' }, brl(valor))))),
-      quebra,
       dias.length
         ? el('div', { class: 'cx-lista' }, dias.map((d) => {
           const x = porDia.get(d);

@@ -718,6 +718,14 @@ a.link-item:focus-visible, button.link-item:focus-visible { outline: 2px solid v
 .ce-pdf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 8px 0 4px; font-size: 14px; }
 .ce-pdf-nome { color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
 .ce-arquivo { display: none; }
+.cs-item { border-top: 1px solid var(--line); padding: 10px 0; }
+.cs-titulo { margin: 0 0 4px; font-size: 14px; }
+.cs-item .cx-input { width: 110px; }
+.cs-passou .cs-titulo strong { color: var(--bad-ink); }
+.fl-form { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 10px 12px; align-items: end; margin-top: 8px; }
+.fl-form .qb-campo .form-input { width: 100%; }
+.fl-form .fl-obs { grid-column: 1 / -1; }
+.fl-form [hidden] { display: none; }
 .ce-texto { width: 100%; min-height: 140px; margin-top: 6px; font-size: 14px; }
 .ce-pdf-det { margin-top: 10px; font-size: 14px; }
 .ce-pdf-det > summary { cursor: pointer; color: var(--ink-2); }

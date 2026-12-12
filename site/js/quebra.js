@@ -7,7 +7,6 @@
 import { supabase } from './supabase.js';
 import { el, avisar } from './util.js';
 import { somarDias, dataCurta, hoje } from './rotina-tarefas.js';
-import { nomeMes } from './meses.js';
 
 const brl = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const fimDoMes = (mes) => somarDias(somarDias(`${mes}-01`, 32).slice(0, 7) + '-01', -1);
@@ -47,7 +46,7 @@ export function dividirQuebra({ faltas, vinculos, ferias, mes }) {
   return { pessoas: [...porPessoa.values()], primeiroMes, semNinguem };
 }
 
-// Bloco da quebra na sub-aba Caixas. fechados: linhas fechadas do mês (dia, resultado).
+// Bloco da quebra em Rotina › Variáveis da folha (antes ficava em Caixas). Devolve { elemento, pessoas }. fechados: linhas fechadas do mês (dia, resultado).
 export async function blocoQuebra({ ctx, mes, fechados, diasSemFechar, aoMudar }) {
   const unidade = ctx.unidade.codigo;
   const inicio = `${mes}-01`, fim = fimDoMes(mes);
@@ -57,7 +56,7 @@ export async function blocoQuebra({ ctx, mes, fechados, diasSemFechar, aoMudar }
     supabase.from('ferias').select('id, pessoa_id, inicio, fim').eq('unidade', unidade)
       .lte('inicio', fim).gte('fim', inicio).order('inicio'),
   ]);
-  if (vinc.error || fer.error) return el('p', { class: 'aviso aviso-erro' }, 'Erro ao carregar a quebra: ' + (vinc.error || fer.error).message);
+  if (vinc.error || fer.error) return { elemento: el('p', { class: 'aviso aviso-erro' }, 'Erro ao carregar a quebra: ' + (vinc.error || fer.error).message), pessoas: [] };
 
   const vinculos = (vinc.data ?? []).map((v) => ({ ...v, ativo: v.ativo && v.pessoas?.ativo !== false }));
   const nome = new Map(vinculos.map((v) => [v.pessoa_id, v.pessoas?.nome || '—']));
@@ -67,13 +66,6 @@ export async function blocoQuebra({ ctx, mes, fechados, diasSemFechar, aoMudar }
   pessoas.sort((a, b) => nome.get(a.pessoa_id).localeCompare(nome.get(b.pessoa_id), 'pt-BR'));
   const emAndamento = mes >= hoje().slice(0, 7);
 
-  const texto = [`Quebra de caixa — ${ctx.unidade.nome || unidade} — ${nomeMes(mes)}`,
-    ...pessoas.map((p) => `${nome.get(p.pessoa_id)}: ${brl(p.total)}`)].join('\n');
-  const copiar = el('button', { type: 'button', class: 'btn-sec', disabled: !pessoas.length || undefined }, 'Copiar texto para o contador');
-  copiar.addEventListener('click', async () => {
-    try { await navigator.clipboard.writeText(texto); avisar('Texto copiado. É só colar no WhatsApp do contador.'); }
-    catch { prompt('Copie o texto abaixo:', texto); }
-  });
 
   // Férias: lista do mês e formulário.
   const opcoes = vinculos.filter((v) => v.ativo || (v.data_fim && v.data_fim >= inicio));
@@ -94,7 +86,7 @@ export async function blocoQuebra({ ctx, mes, fechados, diasSemFechar, aoMudar }
     aoMudar();
   });
 
-  return el('section', { class: 'qb' },
+  const elemento = el('section', { class: 'qb' },
     el('h3', { class: 'section-title' }, 'Quebra de caixa'),
     el('p', { class: 'section-desc' }, 'As faltas dos caixas fechados divididas entre as atendentes. Sobras não abatem faltas. '
       + 'Quem está no primeiro mês ou de férias no dia fica de fora, e as outras dividem.'),
@@ -110,7 +102,6 @@ export async function blocoQuebra({ ctx, mes, fechados, diasSemFechar, aoMudar }
       primeiroMes.map((v) => `${nome.get(v.pessoa_id)} (entrou em ${dataCurta(v.data_inicio)})`).join(', '), '.'),
     semNinguem.length > 0 && el('p', { class: 'aviso aviso-erro' }, 'Faltas sem ninguém para dividir (todas fora): ',
       semNinguem.map((x) => `${dataCurta(x.dia)} ${brl(x.valor)}`).join(', '), '.'),
-    el('div', { class: 'qb-acoes' }, copiar),
     el('details', { class: 'qb-ferias' },
       el('summary', {}, `Férias neste mês (${ferias.length})`),
       ferias.length
@@ -131,4 +122,5 @@ export async function blocoQuebra({ ctx, mes, fechados, diasSemFechar, aoMudar }
         el('label', { class: 'qb-campo' }, 'De', deEl),
         el('label', { class: 'qb-campo' }, 'Até', ateEl),
         registrar)));
+  return { elemento, pessoas };
 }

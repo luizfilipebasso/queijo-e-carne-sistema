@@ -6,7 +6,7 @@
 //   caixa      → uma por dia comercial (todos os dias). Aparece no dia útil seguinte; na segunda
 //                aparecem as de sexta, sábado e domingo.
 //   semanal    → nos dias da semana de "dias" (0 = domingo … 6 = sábado).
-//   mensal     → nos dias do mês de "dias". Se cair no fim de semana: "ajuste" antes (sexta) ou depois (segunda).
+//   mensal     → nos dias do mês de "dias" (0 = último dia do mês). Se cair no fim de semana: "ajuste" antes (sexta) ou depois (segunda).
 //   dia_util   → prazo no N-ésimo dia útil do mês; aparece desde o 1º dia útil.
 //   no_mes     → uma vez no mês, sem dia fixo: fica pendente o mês inteiro (prazo no último dia).
 //   demanda    → não tem dia: o assistente registra quando acontece.
@@ -146,13 +146,14 @@ export const TAREFAS = [
     ],
   },
   {
-    id: 'folha', regra: 'mensal', dias: [1], ajuste: 'depois', grupo: 'Todo mês',
-    titulo: 'Variáveis da folha para o contador', quando: 'Todo dia 1, sobre o mês anterior. Se cair no fim de semana, na segunda.',
+    id: 'folha', regra: 'mensal', dias: [0], ajuste: 'depois', grupo: 'Todo mês',
+    titulo: 'Variáveis da folha para o contador', quando: 'No último dia do mês, sobre o próprio mês. Se cair no fim de semana, na segunda.',
     passos: [
-      'Juntar, por funcionário: faltas, atestados, feriados trabalhados (conferir na escala), quebra de caixa, consumos e vales.',
-      'Atestados já vão ao contador assim que chegam; aqui eles só entram no resumo.',
+      'Durante o mês, registrar em Rotina › Variáveis da folha cada falta, atraso, atestado (com a foto), feriado trabalhado e observação, conforme acontecem.',
+      'Conferir os feriados trabalhados na escala.',
+      'Na mesma aba, resolver os consumos a atribuir e conferir se todos os caixas do mês foram fechados (a quebra de caixa e os vales vêm deles).',
+      'Tocar em "Copiar para o contador" e mandar no WhatsApp do contador, com as fotos dos atestados e cópia para o dono.',
       'Incentivos não vão na folha.',
-      'Mandar ao contador pelo WhatsApp, com cópia para o dono.',
     ],
   },
   {
@@ -177,21 +178,13 @@ export const TAREFAS = [
       'Escrever na observação o que mudou e confirmar ao dono.',
     ],
   },
-  {
-    id: 'atestado', regra: 'demanda', grupo: 'Quando acontecer',
-    titulo: 'Atestado ou falta de funcionário', quando: 'Quando chegar um atestado ou a supervisora e as atendentes avisarem uma falta.',
-    passos: [
-      'Atestado: encaminhar ao contador na hora e anexar aqui a foto.',
-      'Escrever na observação o nome, o tipo (falta ou atestado) e os dias.',
-      'No dia 1 isso entra nas variáveis da folha.',
-    ],
-  },
 ];
 
 // Tarefas que deixaram de existir (dono, 12/12/2026: viraram parte do "Fechar o caixa"), só para o Histórico.
 const ANTIGAS = [
   { id: 'lancar-erros', regra: 'caixa', titulo: 'Lançar os erros do dia', passos: [] },
   { id: 'consumos', regra: 'caixa', titulo: 'Conferir consumos e vales', passos: [] },
+  { id: 'atestado', regra: 'demanda', titulo: 'Atestado ou falta de funcionário', passos: [] },
 ];
 export const POR_ID = Object.fromEntries([...TAREFAS, ...ANTIGAS].map((t) => [t.id, t]));
 export const GRUPOS = ['Todo dia', 'Toda semana', 'Todo mês', 'Quando acontecer'];
@@ -260,7 +253,7 @@ export function ocorrencias(de, ate) {
       let vale = false;
       if (t.regra === 'caixa') vale = true;
       else if (t.regra === 'semanal') vale = t.dias.includes(diaSemana(ref));
-      else if (t.regra === 'mensal') vale = t.dias.includes(dia);
+      else if (t.regra === 'mensal') vale = t.dias.includes(dia) || (t.dias.includes(0) && ref === ultimoDiaDoMes(ref));
       if (!vale) continue;
       const mostrar = diaDeMostrar(t, ref);
       if (mostrar < de || mostrar > ate) continue;
@@ -305,9 +298,9 @@ export function rotuloReferencia(o) {
   if (t.regra === 'caixa') return `${nomeDia(o.referencia)}, ${dataCurta(o.referencia)}`;
   if (t.regra === 'dia_util') return `prazo ${nomeDia(o.referencia)}, ${dataCurta(o.referencia)}`;
   if (t.id === 'cmv') return rotuloQuinzena(quinzenaDoCmv(o.referencia));
+  if (t.id === 'folha') return `de ${MESES[Number(o.referencia.slice(5, 7)) - 1]}`;
   if (t.regra === 'no_mes') return `de ${MESES[Number(o.referencia.slice(5, 7)) - 1]}`;
   if (t.regra === 'mensal' && o.referencia !== o.mostrar) return `do dia ${dataCurta(o.referencia)} (${nomeDia(o.referencia)})`;
   if (t.id === 'avaliacoes') return diaSemana(o.referencia) === 1 ? 'de sexta a domingo' : 'de segunda a quinta';
-  if (t.id === 'folha') return `de ${MESES[(Number(o.referencia.slice(5, 7)) + 10) % 12]}`;
   return '';
 }

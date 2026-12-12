@@ -13,6 +13,7 @@ import {
   hoje, somarDias, diaSemana, nomeDia, dataCurta, dataLonga,
 } from './rotina-tarefas.js';
 import { painelCaixa, telaCaixas } from './caixa.js';
+import { telaFolha } from './folha.js';
 import { formLancamento, blocoAlteracoes } from './lancar.js';
 
 const BUCKET = 'rotina';
@@ -379,7 +380,7 @@ function telaManual(alvo) {
 }
 
 // ---------- Aba ----------
-const PARTES = [['hoje', 'Hoje'], ['caixas', 'Caixas'], ['historico', 'Histórico'], ['manual', 'Todas as tarefas']];
+const PARTES = [['hoje', 'Hoje'], ['caixas', 'Caixas'], ['folha', 'Variáveis da folha'], ['historico', 'Histórico'], ['manual', 'Todas as tarefas']];
 
 export function telaRotina(conteudo, ctx, parte = 'hoje') {
   const alvo = el('div');
@@ -389,6 +390,7 @@ export function telaRotina(conteudo, ctx, parte = 'hoje') {
     alvo.replaceChildren();
     if (p === 'hoje') telaHoje(alvo, ctx, () => desenhar('hoje'));
     else if (p === 'caixas') telaCaixas(alvo, ctx);
+    else if (p === 'folha') telaFolha(alvo, ctx);
     else if (p === 'historico') telaHistorico(alvo, ctx);
     else telaManual(alvo);
   };

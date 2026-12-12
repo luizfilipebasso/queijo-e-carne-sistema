@@ -69,6 +69,7 @@ const T = {
   consumo_clientes: [{ cliente_id: 10, pessoa_id: 'a2', geral: false }],
   consumo_atribuicoes: [{ id: 1, id_sale: 3, pessoa_id: 'a1', valor: 32 }],
   ferias: [{ id: 1, pessoa_id: 'a2', inicio: MES, fim: MES.slice(0, 8) + '03' }],
+  folha_registros: [{ id: 1, pessoa_id: 'a1', tipo: 'falta', data: MES, ate: null }, { id: 2, pessoa_id: 'a1', tipo: 'atraso', data: MES, minutos: 15 }, { id: 3, pessoa_id: 'a2', tipo: 'atestado', data: MES, ate: MES.slice(0, 8) + '02', anexo: 'SM/x/atestado.jpg' }, { id: 4, pessoa_id: null, tipo: 'observacao', data: MES, observacao: 'Observação geral de teste' }],
   etiqueta_insumos: [{ id: 'a', nome: 'Descarte', categoria: 'Outros', metodos: [] }, { id: 'b', nome: 'Nutella', categoria: 'Doces', metodos: [{ metodo: 'ambiente', dias: 90 }] }],
   etiqueta_historico: [
     { insumo: 'Descarte', metodo: null, validade: null, manipulado_em: '2026-10-25T20:00:00Z', criado_em: '2026-10-25T20:00:00Z', responsavel: 'Fulano', copias: 1 },
