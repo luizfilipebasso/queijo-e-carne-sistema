@@ -63,6 +63,19 @@ try {
     await pagina.route(/supabase\.co/, (rota) => rota.abort());
     try {
       await pagina.goto(`${BASE}/escala.html`);
+      // Respostas encerradas (dono, 12/12/2026): a página mostra só o aviso. Confere o aviso e a largura.
+      if (await pagina.locator('#fechada').isVisible()) {
+        const f = await pagina.evaluate(() => ({
+          texto: document.getElementById('fechada').innerText,
+          largura: document.documentElement.scrollWidth, tela: window.innerWidth,
+        }));
+        if (errosEscala.length) falhas.push(`${caso}: erro de código: ${errosEscala.join(' | ')}`);
+        if (!/encerradas/i.test(f.texto)) falhas.push(`${caso}: aviso de respostas encerradas não aparece`);
+        if (f.largura > f.tela) falhas.push(`${caso}: passa da largura da tela (${f.largura} > ${f.tela})`);
+        console.log(`ok   ${caso}: respostas encerradas`);
+        await pagina.close();
+        continue;
+      }
       await pagina.waitForSelector('#cal .day');
       await pagina.click('#qSegSex');
       const r = await pagina.evaluate(() => ({

@@ -131,6 +131,10 @@ input[type=text], select { font-size: 14.5px; color: var(--ink); background: var
 .status { min-height: 1.4em; font-size: 13px; color: var(--ink-3); text-align: center; }
 .status.ok { color: var(--good); font-weight: 500; }
 .status.err { color: var(--bad); font-weight: 500; }
+.fechada { max-width: 560px; margin: 48px auto; padding: 28px 24px; background: var(--card); border: 1px solid var(--line); border-radius: 14px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 10px; }
+.fechada h1 { margin: 0; font-size: 22px; font-weight: 600; }
+.fechada p { margin: 0; color: var(--ink-2); font-size: 15px; line-height: 1.5; }
+@media (max-width: 600px) { .fechada { margin: 24px 16px; } }
 .notice { background: var(--bad-soft); border: 1px solid var(--bad-line); color: var(--ink); border-radius: 10px; padding: 12px 14px; font-size: 13.5px; }
 </style>
 </head>
@@ -143,7 +147,14 @@ input[type=text], select { font-size: 14.5px; color: var(--ink); background: var
   </div>
 </header>
 
-<main>
+<!-- Respostas encerradas por enquanto (dono, 12/12/2026). Para reabrir: apagar este bloco "fechada",
+     tirar o "hidden" do <main> e voltar a permissão da função escala_motoboy_salvar (migração 20261212000046). -->
+<section class="fechada" id="fechada">
+  <h1>Respostas encerradas</h1>
+  <p>A escala dos motoboys não está recebendo respostas agora. Quando abrir de novo, a gente avisa por aqui.</p>
+</section>
+
+<main hidden>
   <div class="intro">
     <h1>Monte sua escala</h1>
     <p>Escolha os dias em que você quer trabalhar toda semana e depois marque as datas em que precisa de folga.</p>
