@@ -46,7 +46,7 @@ const T = {
   pessoas: [R.p],
   rotina_execucoes: [
     { id: 'r1', unidade: UN, tarefa: 'fechar-caixa', referencia: ONTEM, sob_demanda: false, status: 'feita', observacao: 'Sobrou R$ 1,19.', arquivos: [{ caminho: 'x/caixa.pdf', nome: 'caixa.pdf' }], feita_por: 'p2', feita_por_nome: 'Assistente Teste', feita_em: HOJE + 'T12:10:00Z' },
-    { id: 'r2', unidade: UN, tarefa: 'consumos', referencia: ONTEM, sob_demanda: false, status: 'nao_se_aplica', observacao: 'Loja fechada.', arquivos: [], feita_por: 'p2', feita_por_nome: 'Assistente Teste', feita_em: HOJE + 'T12:20:00Z' }], unidades: R.u, pessoa_unidades: R.v, links_importantes: [],
+    { id: 'r2', unidade: UN, tarefa: 'cancelados', referencia: ONTEM, sob_demanda: false, status: 'nao_se_aplica', observacao: 'Nenhum cancelado.', arquivos: [], feita_por: 'p2', feita_por_nome: 'Assistente Teste', feita_em: HOJE + 'T12:20:00Z' }], unidades: R.u, pessoa_unidades: R.v, links_importantes: [],
   // Fechamento do caixa: vendas do dia com as formas de pagamento e dois fechamentos do mês.
   saipos_vendas: [
     { total: 120, cancelada: false, canal_original: 'iFood', pagamentos: [{ tipo: 'Pagamento Online Ifood', valor: 100 }, { tipo: 'Voucher Parceiro Desconto', valor: 20 }] },

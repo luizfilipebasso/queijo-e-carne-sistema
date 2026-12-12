@@ -17,49 +17,39 @@ export const TAREFAS = [
   // ---------- Todo dia (caixa do dia anterior) ----------
   {
     id: 'fechar-caixa', regra: 'caixa', grupo: 'Todo dia',
-    titulo: 'Fechar o caixa', quando: 'Todo dia, o caixa do dia anterior. Na segunda, sexta, sábado e domingo.',
+    titulo: 'Fechar o caixa', quando: 'Todo dia, o caixa do dia anterior (na segunda: sexta, sábado e domingo). Inclui lançar os erros do dia e conferir os consumos e vales: tudo sai do mesmo PDF.',
     passos: [
       'Primeiro, enviar o PDF do fechamento da Saipos no topo da tela: com ele o sistema preenche os erros, as retiradas, os frees e os entregadores.',
       'Abaixo, conferir o troco de abertura (vem do caixa anterior) e lançar o reforço de caixa. O faturamento vem da Saipos.',
-      'Lançar o dinheiro na gaveta e as retiradas e pagamentos.',
+      'Lançar o dinheiro na gaveta e as retiradas e pagamentos. Vale de funcionário (adiantamento em dinheiro) entra nas retiradas, com o funcionário escolhido.',
       'Conferir no portal de cada maquininha o total do dia (PagBank, Getnet, Vero/Banrisul, iFood e Stone), separando pelo horário da venda: depois da meia-noite ainda é o caixa do dia anterior.',
       'Conferir no portal de cada plataforma os pedidos online e os vouchers (iFood, 99Food, Delivery Much e Alloy/Mercado Pago; o Goomer online entra na Stone), e lançar o Pix por chave e o fiado.',
       'Cada linha mostra o que a Saipos registrou e a diferença. Os pagamentos "a conferir" (ex.: "Pagamento não cadastrado") aparecem como diferença em alguma linha: ache onde entraram.',
+      'Erros do dia: conferir cada erro que veio do PDF (setor, o que aconteceu e custo = preço de venda dos itens refeitos + o valor pago ao motoboy pela entrega extra). Conferir se as "teles a mais" batem com os erros que tiveram reenvio. Crédito para o próximo pedido: o custo entra hoje. Dia sem erro: marcar "Nenhum erro neste dia".',
+      'Consumos: em Rotina › Consumos › "A atribuir", escolher de quem é cada cadastro de cliente novo (uma vez só) e dividir as comandas gerais ou "Consumidor não identificado" pelas observações do fechamento. O burger do dia vem com valor zero e não conta.',
       'Ver o resultado: se faltou dinheiro, procurar o erro antes de fechar. A falta que ficar é dividida entre as atendentes (quebra de caixa). Dá para salvar e continuar depois.',
+      'Fechar o caixa: os erros vão sozinhos para o Desempenho.',
     ],
   },
   {
-    id: 'lancar-erros', regra: 'caixa', grupo: 'Todo dia',
-    titulo: 'Lançar os erros do dia', quando: 'Todo dia, dentro do "Fechar o caixa". Fica feita sozinha ao fechar o caixa com os erros (ou com "Nenhum erro neste dia").',
+    id: 'cancelados', regra: 'caixa', grupo: 'Todo dia',
+    titulo: 'Conferir pedidos cancelados no iFood e na 99Food', quando: 'Todo dia, depois de fechar o caixa: os cancelamentos do mesmo dia.',
     passos: [
-      'Os erros vêm do mesmo PDF enviado no topo do "Fechar o caixa" (não precisa enviar de novo).',
-      'Conferir cada erro: setor (Cozinha ou Atendimento), o que aconteceu e o custo. Corrigir ou incluir o que faltar.',
-      'Calcular o custo de cada erro: preço de venda dos itens refeitos + o valor pago ao motoboy pela entrega extra (tabela de bairros).',
-      'Conferir se as "teles a mais" batem com os erros que tiveram reenvio.',
-      'Se o cliente ficou com crédito para o próximo pedido, o custo entra hoje. Anotar o crédito na observação desta tarefa.',
-      'Fechar o caixa: os totais vão sozinhos para o Desempenho. Dia sem erro: marcar "Nenhum erro neste dia".',
-    ],
-  },
-  {
-    id: 'consumos', regra: 'caixa', grupo: 'Todo dia',
-    titulo: 'Conferir consumos e vales', quando: 'Todo dia, junto com o caixa.',
-    passos: [
-      'Abrir Rotina › Consumos. O fiado de funcionário lançado no cadastro de cliente dele na Saipos já cai direto na pessoa.',
-      'Em "A atribuir": cadastro de cliente novo → escolher de quem é (uma vez só). Comanda geral ou "Consumidor não identificado" → dividir a venda entre quem consumiu, pelas observações do fechamento.',
-      'O burger do dia de cada um vem com valor zero e não conta. Consumo anotado é cobrado pelo valor cheio; pago na hora tem 20% de desconto e não entra aqui.',
-      'Vale (adiantamento em dinheiro) sai da gaveta: é lançado no "Fechar o caixa", nas retiradas, com o funcionário escolhido.',
-      'O consumo dos entregadores (FIADO ENTREGADORES) aparece só no total: descontar no Pix das teles.',
-      'No fim do mês, "Copiar texto para o contador" manda consumos + vales de cada um (vai junto com o fechamento da folha).',
+      'Abrir o portal do iFood e o da 99Food e ver os pedidos cancelados do dia do caixa.',
+      'Para cada um, ver o motivo, quem cancelou (cliente, loja ou plataforma) e se a loja foi cobrada ou deixou de receber.',
+      'Cancelamento que não foi culpa da loja e foi descontado: contestar na plataforma.',
+      'Cancelamento por erro da loja: conferir se entrou nos erros do dia no fechamento do caixa.',
+      'Anotar na observação desta tarefa o número, o motivo e o valor de cada cancelado (ou "nenhum").',
     ],
   },
   {
     id: 'teles-frees', regra: 'caixa', grupo: 'Todo dia', prazo: '12h',
-    titulo: 'Saídas para teles e frees', quando: 'Todo dia, até as 12h. Na segunda, conferir também o que o dono já pagou no fim de semana.',
+    titulo: 'Enviar pagamentos em Pix', quando: 'Todo dia, até as 12h: enviar ao dono os pagamentos a fazer via Pix (motoboys e frees). Na segunda, conferir também o que o dono já pagou no fim de semana.',
     passos: [
-      'Lançar na planilha de custos diários a linha "Taxa de Entrega": o total pago aos motoboys no dia (dinheiro + Pix).',
-      'Lançar a linha "FREE": só os freelancers pagos em dinheiro.',
-      'Conferir o valor de cada motoboy: entregas pela tabela de bairros da Saipos, conforme quem levou cada pedido, mais as teles a mais, menos o consumo, menos o que já foi pago em dinheiro.',
-      'Mandar ao dono, até as 12h, a lista de quem recebe o Pix e quanto.',
+      'Conferir o valor de cada motoboy: entregas pela tabela de bairros da Saipos, conforme quem levou cada pedido, mais as teles a mais, menos o consumo (FIADO ENTREGADORES, em Rotina › Consumos › Entregadores), menos o que já foi pago em dinheiro.',
+      'Conferir os frees que ainda não foram pagos em dinheiro.',
+      'Enviar ao dono, até as 12h, a lista de quem recebe o Pix, a chave e quanto.',
+      'Lançar na planilha de custos diários a linha "Taxa de Entrega" (total pago aos motoboys no dia, dinheiro + Pix) e a linha "FREE" (só os pagos em dinheiro).',
       'Na segunda: comparar com o que o dono pagou na sexta, no sábado e no domingo e avisar qualquer diferença.',
     ],
   },
@@ -200,7 +190,12 @@ export const TAREFAS = [
   },
 ];
 
-export const POR_ID = Object.fromEntries(TAREFAS.map((t) => [t.id, t]));
+// Tarefas que deixaram de existir (dono, 12/12/2026: viraram parte do "Fechar o caixa"), só para o Histórico.
+const ANTIGAS = [
+  { id: 'lancar-erros', regra: 'caixa', titulo: 'Lançar os erros do dia', passos: [] },
+  { id: 'consumos', regra: 'caixa', titulo: 'Conferir consumos e vales', passos: [] },
+];
+export const POR_ID = Object.fromEntries([...TAREFAS, ...ANTIGAS].map((t) => [t.id, t]));
 export const GRUPOS = ['Todo dia', 'Toda semana', 'Todo mês', 'Quando acontecer'];
 
 // A rotina começa a contar a partir deste dia: antes dele nada aparece como atrasado.
