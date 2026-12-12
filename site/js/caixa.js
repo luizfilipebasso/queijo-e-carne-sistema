@@ -273,18 +273,19 @@ function formulario({ ctx, dia, dados, recarregar }) {
 
   const blocoDeErros = blocoErros({ valores, lancado: !valores.erros && !valores.sem_erros ? errosLancados : null });
 
-  // Entregadores: o valor do caixa do PDF tem de bater com o anotado nas observações (dono, 08/12/2026).
+  // Entregadores: o valor do caixa tem de bater com o anotado nas observações (dono, 08/12/2026).
+  // Só compara quando o fechamento trouxe os dois (o texto do WhatsApp costuma trazer um só).
   const confEnt = el('p', { class: 'ce-lancado', hidden: true });
   const entNaoBate = () => {
     const c = valores.entregadores_pdf;
-    return c && Math.abs(Number(c.caixa) - Number(c.obs)) >= 0.01;
+    return c && Number(c.caixa) > 0 && Number(c.obs) > 0 && Math.abs(Number(c.caixa) - Number(c.obs)) >= 0.01;
   };
   const desenharConfEnt = () => {
     const c = valores.entregadores_pdf;
-    confEnt.hidden = !c;
-    if (!c) return;
+    confEnt.hidden = !c || !(Number(c.caixa) > 0 && Number(c.obs) > 0);
+    if (confEnt.hidden) return;
     confEnt.classList.toggle('ce-nao-bate', entNaoBate());
-    confEnt.textContent = `Entregadores no PDF: ${brl(c.caixa)} no caixa · ${brl(c.obs)} nas observações. `
+    confEnt.textContent = `Entregadores no fechamento: ${brl(c.caixa)} no caixa · ${brl(c.obs)} nas observações. `
       + (entNaoBate() ? `Não batem (diferença de ${brl(Math.abs(c.caixa - c.obs))}): confira com a atendente.` : 'Batem.');
   };
   desenharConfEnt();
@@ -297,7 +298,7 @@ function formulario({ ctx, dia, dados, recarregar }) {
     ctx, dia, valores,
     aoLer: (data) => {
       const algo = blocoDeErros.tem() || retiradas.tem() || CUSTOS_DRE.some((l) => entradasInputs[l.id].value.trim());
-      if (algo && !confirm('Trocar os erros, as retiradas, os frees e os entregadores já preenchidos pelo que foi lido do PDF?')) return 'Nada foi trocado.';
+      if (algo && !confirm('Trocar os erros, as retiradas, os frees e os entregadores já preenchidos pelo que foi lido agora?')) return 'Nada foi trocado.';
       const achados = data?.erros ?? [];
       const tiradas = data?.retiradas ?? [];
       blocoDeErros.preencher(achados);
@@ -314,7 +315,7 @@ function formulario({ ctx, dia, dados, recarregar }) {
         `${achados.length} ${achados.length === 1 ? 'erro' : 'erros'}`,
         `${tiradas.length} ${tiradas.length === 1 ? 'retirada' : 'retiradas'}`,
       ];
-      return `Li no PDF: ${partes.join(' e ')}. Confira tudo (os pontos em destaque principalmente) antes de fechar.${data?.observacao ? ' ' + data.observacao : ''}`;
+      return `Li no fechamento: ${partes.join(' e ')}. Confira tudo (os pontos em destaque principalmente) antes de fechar.${data?.observacao ? ' ' + data.observacao : ''}`;
     },
   });
 
@@ -331,11 +332,12 @@ function formulario({ ctx, dia, dados, recarregar }) {
     if (tiradas.problema) return avisar(tiradas.problema, 'erro');
     const lidos = blocoDeErros.obter();
     if (lidos.problema) return avisar(lidos.problema, 'erro');
-    delete valores.erros; delete valores.sem_erros; delete valores.pdf; delete valores.retiradas_lista;
+    delete valores.erros; delete valores.sem_erros; delete valores.pdf; delete valores.texto_fechamento; delete valores.retiradas_lista;
     if (lidos.erros.length || lidos.semErros) valores.erros = lidos.erros;
     if (lidos.semErros) valores.sem_erros = true;
-    const arquivo = pdf.obter();
-    if (arquivo) valores.pdf = arquivo;
+    const fonte = pdf.obter();
+    if (fonte.pdf) valores.pdf = fonte.pdf;
+    if (fonte.texto) valores.texto_fechamento = fonte.texto;
     valores.retiradas_lista = tiradas.itens;
     valores.retiradas = tiradas.itens.length ? retiradas.soma() : null;
     if (status === 'fechado' && !valores.erros) return avisar('Inclua os erros do dia ou marque "Nenhum erro neste dia".', 'erro');
@@ -343,7 +345,7 @@ function formulario({ ctx, dia, dados, recarregar }) {
     if (status === 'fechado') {
       const vazios = [...ENTRADAS, ...LINHAS_SAIDA.filter((l) => !l.lista), ...CUSTOS_DRE].filter((l) => !l.fixo && (valores[l.id] === null || valores[l.id] === undefined));
       if (vazios.length && !confirm(`Ficaram em branco: ${vazios.map((l) => l.rotulo).join(', ')}. Elas contam como zero. Fechar assim mesmo?`)) return;
-      if (entNaoBate() && !confirm('O valor dos entregadores no caixa do PDF não bate com o anotado nas observações. Fechar assim mesmo?')) return;
+      if (entNaoBate() && !confirm('O valor dos entregadores no caixa não bate com o anotado nas observações. Fechar assim mesmo?')) return;
       if (conta.resultado > SOBRA_ALERTA && !confirm(`${textoResultado(conta.resultado)}, acima de ${brl(SOBRA_ALERTA)}. Confira os valores digitados. Fechar assim mesmo?`)) return;
       if (conta.resultado < 0 && !confirm(`${textoResultado(conta.resultado)}. Fechar assim mesmo? A falta entra na quebra de caixa do mês.`)) return;
     }
@@ -430,7 +432,7 @@ function resumoFechado({ ctx, dia, dados, recarregar }) {
         ] : []),
         el('p', { class: 'cx-res-titulo' }, 'Custos do dia (para o DRE)'),
         ...CUSTOS_DRE.map((l) => linha(l.rotulo, v[l.id])),
-        ...(v.entregadores_pdf ? [el('p', { class: 'cx-dica' }, `Entregadores no PDF: ${brl(v.entregadores_pdf.caixa)} no caixa · ${brl(v.entregadores_pdf.obs)} nas observações.`)] : []),
+        ...(v.entregadores_pdf ? [el('p', { class: 'cx-dica' }, `Entregadores no fechamento: ${brl(v.entregadores_pdf.caixa)} no caixa · ${brl(v.entregadores_pdf.obs)} nas observações.`)] : []),
         ...(s.conferir?.length ? [
           el('p', { class: 'cx-res-titulo' }, 'A conferir (Saipos)'),
           ...s.conferir.map((x) => el('div', { class: 'cx-res-linha' }, el('span', {}, x.nome), el('span', { class: 'cx-num' }, brl(x.valor)))),

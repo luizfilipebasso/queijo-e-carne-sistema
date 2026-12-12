@@ -1,5 +1,6 @@
 // Erros do dia dentro do "Fechar o caixa" (dono, 07/12/2026).
-// A assistente envia o PDF do fechamento da Saipos; a função ler-erros-caixa (IA) devolve os erros descritos nele.
+// A assistente cola o texto do fechamento que vem pelo WhatsApp (dono, 12/12/2026) ou envia o PDF da Saipos;
+// a função ler-erros-caixa (IA) devolve os erros descritos nele.
 // A lista é sempre conferida por ela antes de fechar. Ao fechar, o banco grava os totais em erros_diarios.
 import { supabase } from './supabase.js';
 import { el, avisar } from './util.js';
@@ -104,12 +105,21 @@ export function blocoErros({ valores, lancado }) {
   return { elemento, obter, preencher, tem: () => linhas.some((l) => l.ler()) };
 }
 
-// PDF do fechamento da Saipos: envia e pede a leitura à IA (função ler-erros-caixa).
+// Fechamento enviado pela equipe: o texto do WhatsApp colado aqui (jeito principal, dono 12/12/2026) ou o PDF da Saipos.
+// Pede a leitura à IA (função ler-erros-caixa).
 // aoLer(resposta) recebe { erros, retiradas, frees, entregadores, observacao } e decide o que preencher.
+export const LIMITE_TEXTO = 20000;
 export function blocoPdf({ ctx, dia, valores, aoLer }) {
   const unidade = ctx.unidade.codigo;
   let pdf = valores.pdf ?? null;
   const situacao = el('p', { class: 'cx-dica', role: 'status' });
+  // Texto do WhatsApp
+  const texto = el('textarea', {
+    class: 'form-input rt-textarea ce-texto', rows: 7, maxLength: LIMITE_TEXTO, 'aria-label': 'Texto do fechamento',
+    placeholder: 'Cole aqui o texto do fechamento que a atendente mandou no WhatsApp',
+  });
+  texto.value = valores.texto_fechamento ?? '';
+  const botaoTexto = el('button', { type: 'button', class: 'btn-sec' }, 'Ler o texto');
   // PDF do fechamento da Saipos
   const nomePdf = el('span', { class: 'ce-pdf-nome' });
   const desenharPdf = () => { botaoLer.hidden = !pdf; nomePdf.replaceChildren(pdf
@@ -120,17 +130,22 @@ export function blocoPdf({ ctx, dia, valores, aoLer }) {
   const botaoLer = el('button', { type: 'button', class: 'btn-link' }, 'Ler de novo');
   desenharPdf();
 
-  const ler = async () => {
-    if (!pdf) return;
-    situacao.textContent = 'Lendo o PDF… pode levar alguns segundos.';
-    botaoEnviar.disabled = true; botaoLer.disabled = true;
-    const { data, error } = await supabase.functions.invoke('ler-erros-caixa', { body: { unidade, dia, caminho: pdf.caminho } });
-    botaoEnviar.disabled = false; botaoLer.disabled = false;
+  const pedir = async (corpo, oque) => {
+    situacao.textContent = `Lendo ${oque}… pode levar alguns segundos.`;
+    botaoEnviar.disabled = true; botaoLer.disabled = true; botaoTexto.disabled = true;
+    const { data, error } = await supabase.functions.invoke('ler-erros-caixa', { body: { unidade, dia, ...corpo } });
+    botaoEnviar.disabled = false; botaoLer.disabled = false; botaoTexto.disabled = false;
     const msg = error ? (await error.context?.json?.().catch(() => null))?.erro ?? error.message : data?.erro;
-    if (msg) { situacao.textContent = ''; return avisar('Não foi possível ler o PDF: ' + msg + ' Preencha abaixo à mão.', 'erro'); }
+    if (msg) { situacao.textContent = ''; return avisar(`Não foi possível ler ${oque}: ${msg} Preencha abaixo à mão.`, 'erro'); }
     situacao.textContent = aoLer(data) ?? '';
   };
+  const ler = () => (pdf ? pedir({ caminho: pdf.caminho }, 'o PDF') : null);
   botaoLer.addEventListener('click', ler);
+  botaoTexto.addEventListener('click', () => {
+    const t = texto.value.trim();
+    if (t.length < 20) { texto.focus(); return avisar('Cole o texto do fechamento antes de ler.', 'erro'); }
+    pedir({ texto: t }, 'o texto');
+  });
   botaoEnviar.addEventListener('click', () => arquivo.click());
   arquivo.addEventListener('change', async () => {
     const arq = arquivo.files?.[0];
@@ -150,11 +165,15 @@ export function blocoPdf({ ctx, dia, valores, aoLer }) {
   });
 
 
-  const elemento = el('fieldset', { class: 'cx-bloco ce' }, el('legend', {}, 'PDF do fechamento da Saipos'),
-    el('p', { class: 'cx-dica cx-dica-grupo' }, 'Envie o PDF: o sistema lê os erros, as retiradas, os frees e os entregadores e preenche o caixa. Confira tudo antes de fechar.'),
-    el('div', { class: 'ce-pdf' }, nomePdf, botaoEnviar, botaoLer, arquivo),
+  const elemento = el('fieldset', { class: 'cx-bloco ce' }, el('legend', {}, 'Fechamento enviado pela equipe'),
+    el('p', { class: 'cx-dica cx-dica-grupo' }, 'Cole o texto do fechamento do WhatsApp e toque em "Ler o texto": o sistema lê os erros, as retiradas, os frees e os entregadores e preenche o caixa. Confira tudo antes de fechar.'),
+    texto,
+    el('div', { class: 'ce-pdf' }, botaoTexto),
+    el('details', { class: 'ce-pdf-det', open: pdf ? true : null },
+      el('summary', {}, 'Ou envie o PDF do fechamento da Saipos'),
+      el('div', { class: 'ce-pdf' }, nomePdf, botaoEnviar, botaoLer, arquivo)),
     situacao);
-  return { elemento, obter: () => pdf };
+  return { elemento, obter: () => ({ pdf, texto: texto.value.trim() || null }) };
 }
 
 // Lista só para ver (caixa fechado).
@@ -169,5 +188,7 @@ export function resumoErros(valores) {
         el('span', {}, el('strong', {}, nome[e.setor] ?? e.setor), ' · ', e.descricao || '—'), el('span', { class: 'cx-num' }, brl(e.valor))))),
       el('p', { class: 'ce-totais' }, resumoTotais(erros))]
       : el('p', { class: 'cx-dica' }, 'Nenhum erro neste dia.'),
-    valores.pdf && el('button', { type: 'button', class: 'btn-link', onclick: () => abrir(valores.pdf.caminho) }, 'Abrir o PDF do fechamento'));
+    valores.pdf && el('button', { type: 'button', class: 'btn-link', onclick: () => abrir(valores.pdf.caminho) }, 'Abrir o PDF do fechamento'),
+    valores.texto_fechamento && el('details', { class: 'ce-pdf-det' }, el('summary', {}, 'Ver o texto do fechamento'),
+      el('pre', { class: 'ce-texto-salvo' }, valores.texto_fechamento)));
 }

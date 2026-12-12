@@ -17,15 +17,15 @@ export const TAREFAS = [
   // ---------- Todo dia (caixa do dia anterior) ----------
   {
     id: 'fechar-caixa', regra: 'caixa', grupo: 'Todo dia',
-    titulo: 'Fechar o caixa', quando: 'Todo dia, o caixa do dia anterior (na segunda: sexta, sábado e domingo). Inclui lançar os erros do dia e conferir os consumos e vales: tudo sai do mesmo PDF.',
+    titulo: 'Fechar o caixa', quando: 'Todo dia, o caixa do dia anterior (na segunda: sexta, sábado e domingo). Inclui lançar os erros do dia e conferir os consumos e vales: tudo sai do mesmo texto do fechamento.',
     passos: [
-      'Primeiro, enviar o PDF do fechamento da Saipos no topo da tela: com ele o sistema preenche os erros, as retiradas, os frees e os entregadores.',
+      'Primeiro, colar no topo da tela o texto do fechamento que a atendente mandou no WhatsApp e tocar em "Ler o texto" (ou enviar o PDF da Saipos): com ele o sistema preenche os erros, as retiradas, os frees e os entregadores.',
       'Abaixo, conferir o troco de abertura (vem do caixa anterior) e lançar o reforço de caixa. O faturamento vem da Saipos.',
       'Lançar o dinheiro na gaveta e as retiradas e pagamentos. Vale de funcionário (adiantamento em dinheiro) entra nas retiradas, com o funcionário escolhido.',
       'Conferir no portal de cada maquininha o total do dia (PagBank, Getnet, Vero/Banrisul, iFood e Stone), separando pelo horário da venda: depois da meia-noite ainda é o caixa do dia anterior.',
       'Conferir no portal de cada plataforma os pedidos online e os vouchers (iFood, 99Food, Delivery Much e Alloy/Mercado Pago; o Goomer online entra na Stone), e lançar o Pix por chave e o fiado.',
       'Cada linha mostra o que a Saipos registrou e a diferença. Os pagamentos "a conferir" (ex.: "Pagamento não cadastrado") aparecem como diferença em alguma linha: ache onde entraram.',
-      'Erros do dia: conferir cada erro que veio do PDF (setor, o que aconteceu e custo = preço de venda dos itens refeitos + o valor pago ao motoboy pela entrega extra). Conferir se as "teles a mais" batem com os erros que tiveram reenvio. Crédito para o próximo pedido: o custo entra hoje. Dia sem erro: marcar "Nenhum erro neste dia".',
+      'Erros do dia: conferir cada erro que veio do fechamento (setor, o que aconteceu e custo = preço de venda dos itens refeitos + o valor pago ao motoboy pela entrega extra). Conferir se as "teles a mais" batem com os erros que tiveram reenvio. Crédito para o próximo pedido: o custo entra hoje. Dia sem erro: marcar "Nenhum erro neste dia".',
       'Consumos: em Rotina › Consumos › "A atribuir", escolher de quem é cada cadastro de cliente novo (uma vez só) e dividir as comandas gerais ou "Consumidor não identificado" pelas observações do fechamento. O burger do dia vem com valor zero e não conta.',
       'Ver o resultado: se faltou dinheiro, procurar o erro antes de fechar. A falta que ficar é dividida entre as atendentes (quebra de caixa). Dá para salvar e continuar depois.',
       'Fechar o caixa: os erros vão sozinhos para o Desempenho.',

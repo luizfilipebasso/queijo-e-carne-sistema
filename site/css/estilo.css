@@ -718,6 +718,10 @@ a.link-item:focus-visible, button.link-item:focus-visible { outline: 2px solid v
 .ce-pdf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 14px; margin: 8px 0 4px; font-size: 14px; }
 .ce-pdf-nome { color: var(--ink-2); min-width: 0; overflow-wrap: anywhere; }
 .ce-arquivo { display: none; }
+.ce-texto { width: 100%; min-height: 140px; margin-top: 6px; font-size: 14px; }
+.ce-pdf-det { margin-top: 10px; font-size: 14px; }
+.ce-pdf-det > summary { cursor: pointer; color: var(--ink-2); }
+.ce-texto-salvo { white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; font-size: 13px; color: var(--ink-2); background: var(--bg); border-radius: 8px; padding: 10px; margin: 6px 0 0; max-height: 320px; overflow: auto; }
 .ce-lancado { font-size: 13px; color: var(--ink-2); background: var(--card-2); border-radius: 8px; padding: 8px 10px; margin: 6px 0; }
 .ce-lista { display: grid; gap: 10px; margin: 8px 0; }
 .ce-linha + .ce-linha { border-top: 1px solid var(--line); padding-top: 10px; }
