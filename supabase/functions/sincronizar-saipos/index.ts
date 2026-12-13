@@ -103,6 +103,7 @@ async function sincronizarDia(unidade: Unidade, dia: string, parte: string | nul
       return {
         unidade: u,
         id_sale: v.id_sale,
+        numero: v.sale_number ?? null,
         data: v.shift_date,
         criado_em: v.created_at,
         canal: parceiro ? (CANAIS[parceiro] ?? 'outro') : 'telefone',
@@ -132,7 +133,7 @@ async function sincronizarDia(unidade: Unidade, dia: string, parte: string | nul
       const ent = pags.filter((p: any) => /^FIADO ENTREG/i.test(p.tipo)).reduce((s: number, p: any) => s + p.valor, 0);
       if (!func.length && !ent) return [];
       return [{
-        unidade: u, id_sale: v.id_sale, data: v.shift_date,
+        unidade: u, id_sale: v.id_sale, numero: v.sale_number ?? null, data: v.shift_date,
         cliente_id: v.customer?.id_customer ?? null,
         cliente_nome: v.customer?.id_customer ? String(v.customer?.name ?? '').slice(0, 80) : null,
         valor_func: Math.round(func.reduce((s: number, x: number) => s + x, 0) * 100) / 100,

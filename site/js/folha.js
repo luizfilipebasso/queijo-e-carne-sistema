@@ -66,8 +66,9 @@ export function calcularConsumos({ vendas, clientes, atribuicoes, fechados, semC
     if (c?.pessoa_id) { somar(c.pessoa_id, 'consumos', v.valor_func); continue; }
     if (v.cliente_id != null && !c) {
       const k = String(v.cliente_id);
-      const s = semDono.get(k) ?? { cliente_id: v.cliente_id, nome: v.cliente_nome || 'Cliente sem nome', vendas: 0, total: 0 };
+      const s = semDono.get(k) ?? { cliente_id: v.cliente_id, nome: v.cliente_nome || 'Cliente sem nome', vendas: 0, total: 0, pedidos: [] };
       s.vendas += 1; s.total = centavos(s.total + Number(v.valor_func));
+      s.pedidos.push(v);
       semDono.set(k, s);
       continue;
     }
@@ -143,7 +144,7 @@ export function telaFolha(alvo, ctx) {
       supabase.from('pessoa_unidades').select('pessoa_id, papel, ativo, pessoas(nome, ativo)').eq('unidade', unidade),
       supabase.from('caixa_fechamentos').select('dia, status, resultado, valores').eq('unidade', unidade)
         .gte('dia', inicio).lte('dia', fim),
-      supabase.from('consumos_fiado').select('id_sale, data, cliente_id, cliente_nome, valor_func, partes_func, cancelada')
+      supabase.from('consumos_fiado').select('id_sale, numero, data, cliente_id, cliente_nome, valor_func, partes_func, cancelada')
         .eq('unidade', unidade).gte('data', inicio).lte('data', fim).order('data'),
       supabase.from('consumo_clientes').select('cliente_id, pessoa_id, geral').eq('unidade', unidade),
     ]);
@@ -302,6 +303,8 @@ export function telaFolha(alvo, ctx) {
       : el('p', { class: 'rt-vazio' }, 'Nada registrado neste mês ainda.');
 
     // ----- Consumos a atribuir -----
+    // Dia e número do pedido na Saipos, para achar o pedido lá (dono, 12/12/2026). Pedido antigo pode vir sem número.
+    const pedido = (v) => `${dataCurta(v.data)}${v.numero ? ` · pedido nº ${v.numero}` : ''}`;
     const blocoClientes = cons.semDono.map((c) => {
       const sel = selPessoa(`De quem é o cliente ${c.nome}`, [el('option', { value: 'geral' }, 'É uma comanda geral (dividir cada venda)')]);
       // Sugestão: cadastro "Nome QUEIJO" → funcionário com o mesmo primeiro nome.
@@ -321,6 +324,7 @@ export function telaFolha(alvo, ctx) {
       });
       return el('div', { class: 'cs-item' },
         el('p', { class: 'cs-titulo' }, el('strong', {}, c.nome), el('span', { class: 'rt-ref' }, ` · cadastro de cliente na Saipos · ${c.vendas} ${c.vendas === 1 ? 'venda' : 'vendas'} no mês · ${brl(c.total)}`)),
+        el('p', { class: 'rt-ref' }, c.pedidos.map((v) => `${pedido(v)} (${brl(v.valor_func)})`).join(' · ')),
         parecidos.length === 1 && el('p', { class: 'qb-nota' }, 'Sugestão pelo primeiro nome: confira antes de salvar.'),
         el('div', { class: 'qb-form' }, sel, salvar));
     });
@@ -341,7 +345,7 @@ export function telaFolha(alvo, ctx) {
       });
       const partes = (v.partes_func ?? []).map((p) => escrever(p)).join(' + ');
       return el('div', { class: 'cs-item' + (v.passou ? ' cs-passou' : '') },
-        el('p', { class: 'cs-titulo' }, el('strong', {}, `${dataCurta(v.data)} · ${v.cliente_nome || 'Consumidor não identificado'}`),
+        el('p', { class: 'cs-titulo' }, el('strong', {}, `${pedido(v)} · ${v.cliente_nome || 'Consumidor não identificado'}`),
           el('span', { class: 'rt-ref' }, ` · fiado de funcionário ${brl(v.valor_func)}${(v.partes_func ?? []).length > 1 ? ` (lançado em partes: ${partes})` : ''}`)),
         v.feitas.length > 0 && el('ul', { class: 'qb-lista' }, v.feitas.map((a) => {
           const tirar = el('button', { type: 'button', class: 'btn-link' }, 'Tirar');
@@ -398,7 +402,7 @@ export function telaFolha(alvo, ctx) {
         el('p', { class: 'section-desc' }, 'Os consumos aparecem pelo cadastro de cliente da Saipos (nome QUEIJO). Estes foram lançados sem cliente: '
           + 'registre acima, como observação com o nome de quem consumiu, para entrarem no texto.'),
         cons.semCliente.length
-          ? el('ul', { class: 'qb-lista' }, cons.semCliente.map((v) => el('li', {}, `${dataCurta(v.data)} · ${v.cliente_nome || 'Consumidor não identificado'} · ${brl(v.valor_func)}`)))
+          ? el('ul', { class: 'qb-lista' }, cons.semCliente.map((v) => el('li', {}, `${pedido(v)} · ${v.cliente_nome || 'Consumidor não identificado'} · ${brl(v.valor_func)}`)))
           : el('p', { class: 'rt-vazio' }, 'Nenhum neste mês.')),
       !semCadastro && el('section', { class: 'qb' },
         el('h3', { class: 'section-title' }, `Consumos a atribuir (${pendentes})`),
