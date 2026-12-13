@@ -490,7 +490,15 @@ a.link-item:focus-visible, button.link-item:focus-visible { outline: 2px solid v
 .link-com-envio { display: flex; align-items: center; gap: 10px; }
 .link-com-envio > .link-item { flex: 1; min-width: 0; }
 .link-envio { flex-shrink: 0; }
-@media (max-width: 560px) { .link-com-envio { flex-direction: column; align-items: stretch; } .link-envio .btn-sec { width: 100%; } }
+.link-botoes { display: flex; gap: 8px; }
+.link-form { flex: 1; min-width: 0; display: grid; gap: 10px; padding: 12px 14px; background: var(--card-2); border: 1px solid var(--line-strong); border-radius: 12px; }
+.link-form .form-label .form-input { margin-top: 6px; }
+.link-form-acoes { display: flex; gap: 8px; }
+.link-novo { margin-top: 14px; }
+.link-novo > summary { display: inline-block; list-style: none; }
+.link-novo > summary::-webkit-details-marker { display: none; }
+.link-novo[open] > summary { margin-bottom: 10px; }
+@media (max-width: 560px) { .link-com-envio { flex-direction: column; align-items: stretch; } .link-envio .btn-sec { width: 100%; } .link-botoes .btn-sec { flex: 1; } }
 .link-item > .icone { color: var(--ink-3); }
 .link-icone { display: inline-flex; align-items: center; justify-content: center; width: 40px; height: 40px; border-radius: 10px; background: var(--card); border: 1px solid var(--line); flex-shrink: 0; }
 .link-icone .icone svg { width: 22px; height: 22px; }

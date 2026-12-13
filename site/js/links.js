@@ -1,5 +1,6 @@
 // Aba Links importantes: atalhos da unidade (todos os cadastros).
-// - Link do Google Drive (ex.: Planilha de consumos): campo "url", cadastrado por SQL a pedido do dono.
+// - Link (ex.: Planilha de consumos no Google Drive): campo "url". Dono, gerente e assistente administrativo incluem,
+//   alteram e apagam pela própria aba (dono, 12/12/2026); o banco só deixa a equipe da unidade.
 // - PDF guardado no sistema (Escala mensal, Guia de montagem): campo "arquivo"; dono e gerente enviam por aqui.
 // - Relatórios da Nutricionista: os 2 PDFs do mês mais recente, enviados na Rotina (dono, 15/10/2026; antes em Lançamentos).
 import { supabase } from './supabase.js';
@@ -64,6 +65,56 @@ export async function telaLinks(conteudo, ctx) {
     return el('span', { class: 'link-envio' }, botao, entrada);
   };
 
+  const recarregar = () => { conteudo.replaceChildren(); telaLinks(conteudo, ctx); };
+
+  // Formulário de link (nome + endereço): novo (l = null) ou alterar um existente.
+  const formularioLink = (l, aoCancelar) => {
+    const nome = el('input', { class: 'form-input', type: 'text', maxLength: 60, value: l?.titulo ?? '', placeholder: 'Ex.: Planilha de consumos', 'aria-label': 'Nome do link' });
+    const endereco = el('input', { class: 'form-input', type: 'url', value: l?.url ?? '', placeholder: 'https://…', 'aria-label': 'Endereço do link' });
+    const salvar = el('button', { type: 'submit', class: 'btn-sec btn-forte' }, 'Salvar');
+    const form = el('form', { class: 'link-form' },
+      el('label', { class: 'form-label' }, 'Nome', nome),
+      el('label', { class: 'form-label' }, 'Endereço (copie e cole o link)', endereco),
+      el('div', { class: 'link-form-acoes' }, salvar,
+        aoCancelar && el('button', { type: 'button', class: 'btn-sec', onclick: aoCancelar }, 'Cancelar')));
+    form.addEventListener('submit', async (ev) => {
+      ev.preventDefault();
+      const titulo = nome.value.trim();
+      const url = endereco.value.trim();
+      if (!titulo) return avisar('Digite o nome do link.', 'erro');
+      if (!/^https:\/\/\S+$/.test(url)) return avisar('O endereço precisa começar com https://', 'erro');
+      salvar.disabled = true;
+      const ordem = Math.max(0, ...data.map((x) => x.ordem)) + 1;
+      const { error: e } = l
+        ? await supabase.from('links_importantes').update({ titulo, url }).eq('id', l.id)
+        : await supabase.from('links_importantes').insert({ unidade, titulo, url, icone: 'link', ordem });
+      salvar.disabled = false;
+      if (e) return avisar(e.code === '23505' ? 'Já existe um link com esse nome nesta unidade.' : 'Não foi possível salvar: ' + e.message, 'erro');
+      avisar(l ? 'Link alterado.' : 'Link incluído.');
+      recarregar();
+    });
+    return form;
+  };
+
+  // Botões Alterar e Apagar de um link (não PDF), para quem pode editar.
+  const botoesLink = (l, lugar) => {
+    const alterar = el('button', { type: 'button', class: 'btn-sec' }, 'Alterar');
+    alterar.addEventListener('click', () => {
+      const original = lugar.firstChild;
+      const form = formularioLink(l, () => form.replaceWith(original));
+      original.replaceWith(form);
+    });
+    const apagar = el('button', { type: 'button', class: 'btn-sec btn-perigo' }, 'Apagar');
+    apagar.addEventListener('click', async () => {
+      if (!confirm(`Apagar o link "${l.titulo}" desta unidade?`)) return;
+      const { error: e } = await supabase.from('links_importantes').delete().eq('id', l.id);
+      if (e) return avisar('Não foi possível apagar: ' + e.message, 'erro');
+      avisar('Link apagado.');
+      recarregar();
+    });
+    return el('span', { class: 'link-envio link-botoes' }, alterar, apagar);
+  };
+
   const dataCurta = (iso) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit' });
   const itens = data.map((l) => {
     if (l.arquivo) {
@@ -74,7 +125,12 @@ export async function telaLinks(conteudo, ctx) {
         extra: podeEnviar ? botaoEnviar(l) : null,
       });
     }
-    return linha({ titulo: l.titulo, nomeIcone: l.icone, sub: l.url ? 'Abrir no Google Drive' : 'Em breve', acao: l.url || null });
+    const sub = l.url ? (/drive\.google\.com|docs\.google\.com/.test(l.url) ? 'Abrir no Google Drive' : 'Abrir o link') : 'Em breve';
+    const item = linha({ titulo: l.titulo, nomeIcone: l.icone, sub, acao: l.url || null });
+    if (!podeEnviar) return item;
+    const lugar = el('div', { class: 'link-com-envio' }, item);
+    lugar.append(botoesLink(l, lugar));
+    return lugar;
   });
 
   // Relatórios da Nutricionista: sempre as 2 visitas do mês mais recente com relatório enviado.
@@ -91,8 +147,11 @@ export async function telaLinks(conteudo, ctx) {
   conteudo.append(el('section', { class: 'sec-links' },
     cabecalho(`Links importantes · ${ctx.unidade.nome}`, null, 'link'),
     el('p', { class: 'section-desc' }, podeEnviar
-      ? 'Toque para abrir. Os PDFs ficam guardados no sistema; use "Enviar PDF" para trocar. Os relatórios da nutricionista são enviados na Rotina.'
+      ? 'Toque para abrir. Os PDFs ficam guardados no sistema; use "Enviar PDF" para trocar. Os outros links você inclui, altera ou apaga aqui. Os relatórios da nutricionista são enviados na Rotina.'
       : 'Toque para abrir. Os PDFs abrem direto; a planilha abre no Google Drive com o mesmo e-mail que você usa aqui.'),
     el('div', { class: 'link-lista' }, itens),
+    podeEnviar && el('details', { class: 'link-novo' },
+      el('summary', { class: 'btn-sec' }, '+ Incluir link'),
+      formularioLink(null, null)),
   ));
 }

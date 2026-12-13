@@ -146,8 +146,8 @@ function abasDoPapel(ctx) {
   }
   if (ctx.papel === 'funcionario') return [['indicadores', 'Desempenho'], ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
   // Assistente administrativo (dono, 03/12/2026): a Rotina é a aba principal.
-  // Desde 07/12/2026 (dono): só Rotina, Painel, Comparar (se tiver mais de uma unidade) e Links importantes.
-  if (ctx.papel === 'administrativo') return [['rotina', 'Rotina'], ['painel', 'Painel'], ...comparar, ['links', 'Links importantes']];
+  // Desde 12/12/2026 (dono): só Rotina e Links importantes (antes também Painel e Comparar).
+  if (ctx.papel === 'administrativo') return [['rotina', 'Rotina'], ['links', 'Links importantes']];
   // Etiquetas: liberada também para dono e gerente (dono, 08/10/2026).
   // Links importantes também para dono e gerente: são eles que enviam os PDFs (dono, 15/10/2026).
   const abas = [['painel', 'Painel'], ['indicadores', 'Desempenho'], ...comparar, ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
