@@ -14,6 +14,7 @@
   --track: rgba(43, 30, 18, .10);
   --accent: #E3A02B;        /* âmbar da marca, preenchimentos */
   --accent-ink: #8A5600;    /* âmbar escuro, texto e ícones */
+  --accent-soft: rgba(240, 177, 58, .2); /* fundo do selo "Renovar" (Documentos) */
   --good: #2F6B35; --good-soft: rgba(47, 107, 53, .12); --good-line: rgba(47, 107, 53, .45);
   --bad: #A33A2B;  --bad-soft: rgba(163, 58, 43, .10);  --bad-line: rgba(163, 58, 43, .40);
   /* Texto pequeno verde/vermelho sobre fundo suave: ajuste de contraste (meta 4,5:1 do DESIGN.md) */
@@ -274,6 +275,7 @@ footer { width: 100%; max-width: 1280px; margin: 0 auto; padding: 24px 20px 40px
 .reached .kpi-status.meta { background: var(--card); }
 .ind-card.reached, .ind-row.reached { --ink-3: var(--ink-2); }
 .kpi-status.fora { color: var(--bad); background: var(--bad-soft); }
+.kpi-status.avencer { color: var(--accent-ink); background: var(--accent-soft); }
 
 .ind-reward { font-size: 18px; font-weight: 600; letter-spacing: -.01em; color: var(--inv-ink); background: var(--inv-bg); padding: 4px 12px; border-radius: 8px; white-space: nowrap; flex-shrink: 0; }
 .ind-row .ind-reward { font-size: 14px; padding: 2px 9px; }
@@ -739,3 +741,26 @@ a.link-item:focus-visible, button.link-item:focus-visible { outline: 2px solid v
 }
 .ce-lancado.ce-nao-bate { color: var(--bad-ink); background: var(--bad-soft); }
 /* Rotina › Consumos */
+
+/* Documentos obrigatórios (aba Documentos; dono, 13/12/2026) */
+.doc-cat { margin-top: 4px; }
+.doc-resumo-alerta { color: var(--bad); background: var(--bad-soft); border-color: var(--bad-line); }
+.doc-lista { display: grid; gap: 10px; }
+.doc-item { border: 1px solid var(--line); border-radius: 12px; background: var(--card); padding: 12px 14px; }
+.doc-item.doc-vencido { border-color: var(--bad-line); background: var(--bad-soft); }
+.doc-item.doc-avencer { border-color: var(--accent); }
+.doc-topo { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.doc-info { min-width: 0; }
+.doc-nome { font-size: 15px; font-weight: 600; margin: 0; }
+.doc-meta { font-size: 13px; color: var(--ink-2); margin: 2px 0 0; }
+.doc-meta-alerta { color: var(--bad-ink); font-weight: 600; }
+.doc-avencer .doc-meta-alerta { color: var(--accent-ink); }
+.doc-extra { font-size: 13px; color: var(--ink-3); margin: 6px 0 0; overflow-wrap: anywhere; }
+.doc-acoes { display: flex; flex-wrap: wrap; gap: 8px 12px; align-items: center; margin-top: 10px; }
+.doc-acoes .btn-link { margin-right: auto; }
+.doc-sem-arquivo { font-size: 13px; color: var(--ink-3); margin-right: auto; }
+.doc-antigos { margin-top: 8px; font-size: 13px; }
+.doc-antigos > summary { cursor: pointer; color: var(--accent-ink); font-weight: 600; }
+.doc-form { display: grid; gap: 10px; }
+.doc-form .form-label .form-input { margin-top: 6px; }
+a.doc-aviso { display: flex; gap: 10px; align-items: center; padding: 10px 12px; color: var(--ink); text-decoration: none; }

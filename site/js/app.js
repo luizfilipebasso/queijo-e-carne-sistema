@@ -7,6 +7,7 @@ import { telaComparar } from './comparar.js';
 import { telaEtiquetas } from './etiquetas.js';
 import { telaLinks } from './links.js';
 import { telaMetas } from './metas.js';
+import { telaDocumentos } from './obrigatorios.js';
 import { telaRotina } from './rotina.js';
 import { mesAtual, mesesDisponiveis, nomeMes } from './meses.js';
 
@@ -147,11 +148,12 @@ function abasDoPapel(ctx) {
   if (ctx.papel === 'funcionario') return [['indicadores', 'Desempenho'], ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
   // Assistente administrativo (dono, 03/12/2026): a Rotina é a aba principal.
   // Desde 12/12/2026 (dono): só Rotina e Links importantes (antes também Painel e Comparar).
-  if (ctx.papel === 'administrativo') return [['rotina', 'Rotina'], ['links', 'Links importantes']];
+  // Documentos obrigatórios (dono, 13/12/2026): dono e assistente.
+  if (ctx.papel === 'administrativo') return [['rotina', 'Rotina'], ['documentos', 'Documentos'], ['links', 'Links importantes']];
   // Dono (dono, 12/12/2026): Painel, Comparar, Desempenho, Links importantes, Metas e Pessoas, nesta ordem.
   // Sem Etiquetas (03/12/2026) e sem Rotina (12/12/2026): para ver a Rotina, "Ver como: Administrativo".
   if (ctx.papel === 'dono') {
-    return [['painel', 'Painel'], ...comparar, ['indicadores', 'Desempenho'], ['links', 'Links importantes'], ['metas', 'Metas'], ['pessoas', 'Pessoas']];
+    return [['painel', 'Painel'], ...comparar, ['indicadores', 'Desempenho'], ['links', 'Links importantes'], ['documentos', 'Documentos'], ['metas', 'Metas'], ['pessoas', 'Pessoas']];
   }
   // Gerente: Painel, Desempenho, Comparar (se tiver mais de uma unidade), Etiquetas e Links importantes.
   return [['painel', 'Painel'], ['indicadores', 'Desempenho'], ...comparar, ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
@@ -200,6 +202,7 @@ function montarSistema(ctx) {
     else if (id === 'etiquetas') telaEtiquetas(conteudo, ctx);
     else if (id === 'links') telaLinks(conteudo, ctx);
     else if (id === 'metas') telaMetas(conteudo, ctx);
+    else if (id === 'documentos') telaDocumentos(conteudo, ctx);
     else if (id === 'rotina') telaRotina(conteudo, ctx);
   };
   window.onhashchange = mostrar;

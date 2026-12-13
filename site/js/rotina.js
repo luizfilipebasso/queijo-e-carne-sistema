@@ -15,6 +15,7 @@ import {
 import { painelCaixa, telaCaixas } from './caixa.js';
 import { telaFolha } from './folha.js';
 import { formLancamento, blocoAlteracoes } from './lancar.js';
+import { blocoDocumentosRotina } from './obrigatorios.js';
 
 const BUCKET = 'rotina';
 const LIMITE_MB = 20;
@@ -226,6 +227,8 @@ async function telaHoje(alvo, ctx, recarregar) {
   // Tarefas sem dia fixo (nutricionista): as deste mês e as do mês passado que ficaram sem fazer.
   const mesAtual = dia.slice(0, 8) + '01';
   const mesPassado = somarDias(mesAtual, -1).slice(0, 8) + '01';
+  // Documentos que vencem em até 10 dias (ou vencidos): aviso no topo até a data ser atualizada (dono, 13/12/2026).
+  const avisoDocumentos = blocoDocumentosRotina(ctx);
   const { data: execs, error } = await supabase.from('rotina_execucoes').select('*')
     .eq('unidade', unidade).eq('sob_demanda', false)
     .gte('referencia', [somarDias(de, -3), mesPassado].sort()[0]).lte('referencia', somarDias(proxAte, 31));
@@ -256,12 +259,14 @@ async function telaHoje(alvo, ctx, recarregar) {
     ? (pendentesHoje ? `${deHoje.length - pendentesHoje} de ${deHoje.length} feitas` : `Todas as ${deHoje.length} tarefas de hoje estão feitas`)
     : 'Nenhuma tarefa marcada para hoje';
 
+  const docs = await avisoDocumentos;
   const principal = el('section', { class: 'rt-hoje' },
     el('div', { class: 'rt-topo' },
       el('h2', { class: 'rt-dia' }, `${maiuscula(nomeDia(dia))}, ${dataLonga(dia)}`),
       el('p', { class: 'rt-resumo' + (deHoje.length && !pendentesHoje ? ' rt-resumo-ok' : '') }, resumo)),
     dia < INICIO_ROTINA && el('p', { class: 'aviso rt-aviso' },
       `A rotina passa a contar em ${dataCurta(INICIO_ROTINA)}. Até lá nada aparece como atrasado.`),
+    docs,
     atrasadas.length > 0 && el('div', { class: 'rt-grupo rt-grupo-atraso' },
       el('h3', { class: 'rt-grupo-titulo' }, `Atrasadas (${atrasadas.length})`),
       atrasadas.map((o) => itemTarefa({ ctx, o, exec: null, aoMudar: recarregar, atrasada: true }))),
