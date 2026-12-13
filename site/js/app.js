@@ -163,9 +163,12 @@ function abasDoPapel(ctx) {
 
 // "Ver como" (só o dono; dono, 25/10/2026): mostra o sistema como um funcionário de Cozinha, Atendimento
 // ou Produção vê, com os dados reais. Só muda o que a tela mostra; o login continua sendo o do dono.
+// Desde 12/12/2026 (dono) também como o assistente administrativo (das duas unidades, como o cadastrado).
 const CHAVE_VER_COMO = 'qc_ver_como';
+const VER_COMO = ['cozinha', 'atendimento', 'producao', 'administrativo'];
+const ROTULO_VER_COMO = { ...ROTULO_SETOR, administrativo: 'Administrativo' };
 function lerVerComo() {
-  try { const v = sessionStorage.getItem(CHAVE_VER_COMO); return ['cozinha', 'atendimento', 'producao'].includes(v) ? v : null; } catch { return null; }
+  try { const v = sessionStorage.getItem(CHAVE_VER_COMO); return VER_COMO.includes(v) ? v : null; } catch { return null; }
 }
 function salvarVerComo(v) {
   try { if (v) sessionStorage.setItem(CHAVE_VER_COMO, v); else sessionStorage.removeItem(CHAVE_VER_COMO); } catch { /* sem armazenamento */ }
@@ -184,7 +187,9 @@ function montarSistema(ctx) {
     limpar(conteudo);
     if (ctx.verComo) {
       conteudo.append(el('p', { class: 'aviso aviso-ver-como' },
-        `Você está vendo o sistema como um funcionário de ${ROTULO_SETOR[ctx.verComo]} (dados reais). `,
+        ctx.verComo === 'administrativo'
+          ? 'Você está vendo o sistema como o assistente administrativo (dados reais; o que você marcar na Rotina fica no seu nome). '
+          : `Você está vendo o sistema como um funcionário de ${ROTULO_SETOR[ctx.verComo]} (dados reais). `,
         el('button', { type: 'button', class: 'btn-link', onclick: () => { salvarVerComo(null); iniciar(); } }, 'Voltar para o acesso de dono')));
     }
     // Funcionário com setor ainda não confirmado: lembrete no topo de qualquer aba.
@@ -227,7 +232,7 @@ function montarSistema(ctx) {
     onchange: (e) => { salvarVerComo(e.target.value || null); location.hash = ''; iniciar(); },
   },
   el('option', { value: '', selected: !ctx.verComo }, 'Ver como: Dono'),
-  ['cozinha', 'atendimento', 'producao'].map((s) => el('option', { value: s, selected: ctx.verComo === s }, `Ver como: ${ROTULO_SETOR[s]}`)));
+  VER_COMO.map((s) => el('option', { value: s, selected: ctx.verComo === s }, `Ver como: ${ROTULO_VER_COMO[s]}`)));
 
   limpar(raiz).append(
     el('header', { class: 'brandbar' },
@@ -282,7 +287,11 @@ async function iniciar() {
 
   // Dono vendo como um setor: a tela se comporta como a de um funcionário confirmado daquele setor.
   const verComo = eu.eh_dono ? lerVerComo() : null;
-  if (verComo) {
+  if (verComo === 'administrativo') {
+    ctx.verComo = verComo;
+    ctx.papel = 'administrativo';
+    ctx.vinculo = { pessoa_id: eu.id, unidade: unidade.codigo, papel: 'administrativo', setor: null, setor_indicado: null, ativo: true };
+  } else if (verComo) {
     ctx.verComo = verComo;
     ctx.papel = 'funcionario';
     ctx.vinculo = { pessoa_id: eu.id, unidade: unidade.codigo, papel: 'funcionario', setor: verComo, setor_indicado: null, ativo: true };
