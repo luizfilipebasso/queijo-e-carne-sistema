@@ -369,7 +369,8 @@ export function telaFolha(alvo, ctx) {
       return el('li', {}, `${nomeCliente} → ${c.geral ? 'comanda geral' : nomeDe(c.pessoa_id)} `, desfazer);
     });
 
-    corpo.replaceChildren(
+    // replaceChildren escreveria "false" na tela para os blocos que não aparecem: ficam de fora antes.
+    corpo.replaceChildren(...[
       el('section', { class: 'qb' },
         el('h3', { class: 'section-title' }, 'Enviar ao contador'),
         el('p', { class: 'section-desc' }, 'No último dia do mês: copie o texto e mande no WhatsApp do contador, com as fotos dos atestados.'),
@@ -406,7 +407,8 @@ export function telaFolha(alvo, ctx) {
         pendentes ? [...blocoClientes, ...blocoVendas] : el('p', { class: 'rt-vazio' }, 'Nada a atribuir neste mês.'),
         clientes.length > 0 && el('details', { class: 'qb-ferias' },
           el('summary', {}, `Clientes da Saipos já ligados (${clientes.length})`),
-          el('ul', { class: 'qb-lista' }, ligados))));
+          el('ul', { class: 'qb-lista' }, ligados))),
+    ].filter(Boolean));
   };
   seletor.addEventListener('change', carregar);
   alvo.append(el('section', {},

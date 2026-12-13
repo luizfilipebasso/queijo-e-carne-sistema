@@ -133,10 +133,11 @@ function itemTarefa({ ctx, o, exec, aoMudar, atrasada, mostrarRef = true }) {
       painel.append(el('a', { class: 'btn-sec rt-atalho', href: '#' + t.aba[0] }, t.aba[1]));
     }
     if (feita) {
-      painel.append(
+      // append escreveria "null"/"false" na tela para o que não existe: fica de fora antes.
+      painel.append(...[
         exec.observacao && el('p', { class: 'rt-obs' }, exec.observacao),
         listaAnexos(exec.arquivos),
-      );
+      ].filter(Boolean));
       const podeDesfazer = ctx.papel === 'dono' || exec.feita_por === ctx.eu.id;
       if (podeDesfazer) {
         painel.append(el('button', {
@@ -315,11 +316,12 @@ async function telaHoje(alvo, ctx, recarregar) {
           corpo.hidden = !abrir;
           botao.setAttribute('aria-expanded', String(abrir));
           if (abrir && !montado) {
-            corpo.append(
+            corpo.append(...[
               el('p', { class: 'rt-legenda' }, t.quando),
               el('ol', { class: 'rt-passos' }, t.passos.map((p) => el('li', {}, p))),
               t.aba && el('a', { class: 'btn-sec rt-atalho', href: '#' + t.aba[0] }, t.aba[1]),
-              formularioConclusao({ ctx, tarefa: t, referencia: dia, aoMudar: recarregar, sobDemanda: true }));
+              formularioConclusao({ ctx, tarefa: t, referencia: dia, aoMudar: recarregar, sobDemanda: true }),
+            ].filter(Boolean));
             montado = true;
           }
         },
