@@ -150,10 +150,11 @@ function abasDoPapel(ctx) {
   // Desde 12/12/2026 (dono): só Rotina e Links importantes (antes também Painel e Comparar).
   // Documentos obrigatórios (dono, 13/12/2026): dono e assistente.
   if (ctx.papel === 'administrativo') return [['rotina', 'Rotina'], ['documentos', 'Documentos'], ['links', 'Links importantes']];
-  // Dono (dono, 12/12/2026): Painel, Comparar, Desempenho, Links importantes, Metas e Pessoas, nesta ordem.
+  // Dono (dono, 12/12/2026): Painel, Comparar, Desempenho, Documentos, Metas e Pessoas, nesta ordem.
+  // Links importantes saíram do acesso do dono em 13/12/2026 (os PDFs dos links ficam com o assistente).
   // Sem Etiquetas (03/12/2026) e sem Rotina (12/12/2026): para ver a Rotina, "Ver como: Administrativo".
   if (ctx.papel === 'dono') {
-    return [['painel', 'Painel'], ...comparar, ['indicadores', 'Desempenho'], ['links', 'Links importantes'], ['documentos', 'Documentos'], ['metas', 'Metas'], ['pessoas', 'Pessoas']];
+    return [['painel', 'Painel'], ...comparar, ['indicadores', 'Desempenho'], ['documentos', 'Documentos'], ['metas', 'Metas'], ['pessoas', 'Pessoas']];
   }
   // Gerente: Painel, Desempenho, Comparar (se tiver mais de uma unidade), Etiquetas e Links importantes.
   return [['painel', 'Painel'], ['indicadores', 'Desempenho'], ...comparar, ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
