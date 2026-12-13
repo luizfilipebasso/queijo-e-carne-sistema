@@ -763,4 +763,20 @@ a.link-item:focus-visible, button.link-item:focus-visible { outline: 2px solid v
 .doc-antigos > summary { cursor: pointer; color: var(--accent-ink); font-weight: 600; }
 .doc-form { display: grid; gap: 10px; }
 .doc-form .form-label .form-input { margin-top: 6px; }
+.doc-leitura { font-size: 13.5px; display: grid; gap: 4px; }
+.doc-pessoas { list-style: none; margin: 10px 0 0; padding: 0; display: grid; gap: 6px; font-size: 13.5px; }
+.doc-pessoa { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 4px 10px; align-items: center; padding-top: 6px; border-top: 1px solid var(--line); }
+.doc-pessoa-data { color: var(--ink-2); font-size: 12.5px; }
+.doc-pessoa.doc-vencido .doc-pessoa-data { color: var(--bad-ink); font-weight: 600; }
+.doc-pessoa.doc-avencer .doc-pessoa-data { color: var(--accent-ink); font-weight: 600; }
+@media (max-width: 560px) { .doc-pessoa { grid-template-columns: minmax(0, 1fr) auto; } .doc-pessoa-data { grid-column: 1 / -1; order: 3; } }
+.doc-pessoas-bloco { display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.doc-pessoas-bloco .rt-legenda { margin-top: 0; }
+.doc-pessoas-bloco > .btn-sec { justify-self: start; }
+.doc-pessoas-edit { display: grid; gap: 6px; }
+.doc-pessoa-linha { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px; }
+@media (max-width: 560px) { .doc-pessoa-linha { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; } .doc-pessoa-linha > input[type="text"] { grid-column: 1 / -1; } }
+.doc-leitura:empty { display: none; }
+.doc-leitura p { margin: 0; }
+.doc-leitura-aviso { color: var(--bad-ink); font-weight: 600; }
 a.doc-aviso { display: flex; gap: 10px; align-items: center; padding: 10px 12px; color: var(--ink); text-decoration: none; }

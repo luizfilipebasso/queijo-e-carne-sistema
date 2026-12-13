@@ -34,6 +34,32 @@ function formulario({ unidade, tabela, conflito, chave, titulo, campos, extras, 
   const situacao = el('p', { class: 'form-situacao', role: 'status' });
   const arquivoEntrada = anexo && el('input', { class: 'form-input', type: 'file', accept: 'application/pdf' });
   const anexoInfo = anexo && el('p', { class: 'form-situacao' }, 'Nenhum PDF enviado ainda.');
+  // anexo.ler (nutricionista; dono, 13/12/2026): ao escolher o PDF, ele já é enviado e a IA preenche os campos.
+  const leitura = anexo?.ler && el('div', { class: 'doc-leitura', role: 'status' });
+  let pdfEnviado = null;
+  if (anexo?.ler) {
+    arquivoEntrada.addEventListener('change', async () => {
+      pdfEnviado = null;
+      leitura.replaceChildren();
+      const arq = arquivoEntrada.files?.[0];
+      if (!arq) return;
+      botaoSalvar.disabled = true;
+      try {
+        situacao.textContent = 'Enviando o PDF…';
+        await enviarPdf(anexo.caminho, arq);
+        if (arquivoEntrada.files?.[0] !== arq) return;
+        pdfEnviado = arq;
+        situacao.textContent = 'Lendo o relatório…';
+        leitura.replaceChildren(...(await anexo.ler(anexo.caminho)));
+      } catch (e) {
+        leitura.replaceChildren(el('p', { class: 'doc-leitura-aviso' }, 'Não foi possível enviar: ' + e.message));
+        arquivoEntrada.value = '';
+      } finally {
+        situacao.textContent = '';
+        botaoSalvar.disabled = false;
+      }
+    });
+  }
   const botaoSalvar = el('button', { class: 'btn-primary', type: 'submit' }, 'Salvar');
   const botaoApagar = el('button', { class: 'btn-sec btn-perigo', type: 'button', hidden: true }, 'Apagar este lançamento');
   const chaveCompleta = { unidade, ...chave };
@@ -79,8 +105,10 @@ function formulario({ unidade, tabela, conflito, chave, titulo, campos, extras, 
       try {
         const arquivo = anexo && arquivoEntrada.files?.[0];
         if (arquivo) {
-          situacao.textContent = 'Enviando o PDF…';
-          await enviarPdf(anexo.caminho, arquivo).catch((er) => { throw new Error('PDF: ' + er.message); });
+          if (pdfEnviado !== arquivo) {
+            situacao.textContent = 'Enviando o PDF…';
+            await enviarPdf(anexo.caminho, arquivo).catch((er) => { throw new Error('PDF: ' + er.message); });
+          }
           valores.arquivo = anexo.caminho;
         }
         const { error } = await supabase.from(tabela).upsert({ ...chaveCompleta, ...extra, ...valores }, { onConflict: conflito });
@@ -96,7 +124,7 @@ function formulario({ unidade, tabela, conflito, chave, titulo, campos, extras, 
   },
     extras?.elemento,
     el('div', { class: 'form-grid' }, campos.map((c) => campo(c.rotulo, c.entrada))),
-    anexo && el('div', { class: 'form-row' }, campo(anexo.rotulo, arquivoEntrada), anexoInfo),
+    anexo && el('div', { class: 'form-row' }, campo(anexo.rotulo, arquivoEntrada), anexoInfo, leitura),
     situacao,
     el('div', { class: 'rt-botoes' }, botaoSalvar, botaoApagar));
   carregar();
@@ -137,6 +165,25 @@ export async function formLancamento({ ctx, tipo, referencia, visita, aoSalvar }
   const mes = referencia;
   const limite = [ultimoDia(mes), hojeBrasil()].sort()[0];
   const dataVisita = el('input', { class: 'form-input', type: 'date', min: mes, max: limite, value: hojeBrasil() <= limite ? hojeBrasil() : limite, required: true });
+  const nota = entradaNumero({ min: 0, max: 100, step: 0.1, placeholder: '0,0' });
+  const caminho = `${unidade}/nutri/${mes.slice(0, 7)}-visita${visita}.pdf`;
+  // A IA lê a nota (0 a 100) e a data da visita no relatório e preenche; a pessoa confere e salva (dono, 13/12/2026).
+  const ler = async () => {
+    const { data: r, error } = await supabase.functions.invoke('ler-validade-documento', { body: { tipo: 'nutri', unidade, caminho, mes } });
+    if (error || !r || r.erro) return [el('p', { class: 'doc-leitura-aviso' }, r?.erro ?? 'Não deu para ler o relatório. Preencha a nota e a data à mão.')];
+    if (r.nota !== null) nota.value = String(r.nota);
+    const dataOk = r.data_visita && r.data_visita >= mes && r.data_visita <= limite;
+    if (dataOk) dataVisita.value = r.data_visita;
+    return [
+      el('p', {}, el('strong', {}, 'Lido pela IA: '), r.nota !== null
+        ? `nota ${String(r.nota).replace('.', ',')}%${dataOk ? `, visita em ${dataBR(r.data_visita)}` : ''}. Confira e clique em Salvar para lançar no Desempenho.`
+        : 'não achei a nota no relatório. Preencha à mão.'),
+      r.como && el('p', { class: 'rt-legenda' }, r.como),
+      r.data_visita && !dataOk && el('p', { class: 'doc-leitura-aviso' }, `A data do relatório (${dataBR(r.data_visita)}) não é deste mês: confira.`),
+      r.duvida && el('p', { class: 'doc-leitura-aviso' }, 'Conferir: ' + r.duvida),
+      r.outro_documento && el('p', { class: 'doc-leitura-aviso' }, 'Este arquivo não parece ser um relatório da nutricionista.'),
+    ].filter(Boolean);
+  };
   return formulario({
     unidade, tabela: 'nutri_visitas', conflito: 'unidade,mes,visita', chave: { mes, visita },
     titulo: `o ${visita}º relatório da nutricionista`, aoSalvar,
@@ -145,11 +192,11 @@ export async function formLancamento({ ctx, tipo, referencia, visita, aoSalvar }
       carregar: (d) => { dataVisita.value = d.data_visita; },
       valores: () => ({ data_visita: dataVisita.value }),
     },
-    campos: [{ coluna: 'nota_pct', rotulo: 'Nota (%)', entrada: entradaNumero({ min: 0, max: 100, step: 0.1, placeholder: '0,0' }) }],
+    campos: [{ coluna: 'nota_pct', rotulo: 'Nota (%)', entrada: nota }],
     validar: (v, x) => (!x.data_visita || x.data_visita < mes || x.data_visita > limite ? 'A data da visita precisa ser deste mês.'
       : v.nota_pct === null ? 'Preencha a nota.' : null),
     // PDF do relatório (dono, 15/10/2026): aparece em Links importantes para a equipe da unidade.
-    anexo: { rotulo: 'Relatório (PDF)', caminho: `${unidade}/nutri/${mes.slice(0, 7)}-visita${visita}.pdf` },
+    anexo: { rotulo: 'Relatório (PDF): ao escolher, o sistema lê a nota e a data sozinho', caminho, ler },
   });
 }
 
