@@ -1,6 +1,6 @@
 /* Visual "suave": a fonte do layout é o DESIGN.md (pasta layout-suave-para-claude-code).
    Barra superior escura com as abas; conteúdo em cartões claros. O destaque é o cartão de
-   faturamento (escuro, número em âmbar). Toda cor vem dos tokens abaixo, nos dois temas. */
+   faturamento (escuro, número em âmbar). Toda cor vem dos tokens abaixo (tema só claro desde 12/12/2026). */
 :root {
   --font: 'Instrument Sans', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
   --bg: #F6EDD3;            /* fundo manteiga */
@@ -30,38 +30,7 @@
   --canal-keeta: #4FB3AA; --canal-99food: #D9739E; --canal-site: #A08A72; --canal-totem: #B9752E; --canal-ficha: #8FA6BF;
   color-scheme: light;
 }
-@media (prefers-color-scheme: dark) {
-  :root:not([data-theme="light"]) {
-    --bg: #150E09; --card: #1F1610; --card-2: #281D15;
-    --ink: #F3E9D6; --ink-2: #C9BA9F; --ink-3: #A39479;
-    --line: #33261B; --line-strong: #4A382A; --track: rgba(243, 233, 214, .12);
-    --accent: #F0B13A; --accent-ink: #F0B13A;
-    --good: #8FC272; --good-soft: rgba(143, 194, 114, .14); --good-line: rgba(143, 194, 114, .45);
-    --bad: #EA8575; --bad-soft: rgba(234, 133, 117, .13); --bad-line: rgba(234, 133, 117, .42);
-    --good-ink: #8FC272; --bad-ink: #F2A193;
-    --super-bg: #8FC272; --super-ink: #14240F;
-    --bar: #0E0905;
-    --inv-bg: #F0B13A; --inv-ink: #1E140C; --inv-ink-2: #4A3410; --inv-ink-3: #5E4412;
-    --inv-rule: rgba(30, 20, 12, .22); --inv-track: rgba(30, 20, 12, .16); --inv-good: #1F5A27; --inv-bad: #8E1B10;
-    --shadow: 0 1px 2px rgba(0, 0, 0, .4);
-    color-scheme: dark;
-  }
-}
-:root[data-theme="dark"] {
-  --bg: #150E09; --card: #1F1610; --card-2: #281D15;
-  --ink: #F3E9D6; --ink-2: #C9BA9F; --ink-3: #A39479;
-  --line: #33261B; --line-strong: #4A382A; --track: rgba(243, 233, 214, .12);
-  --accent: #F0B13A; --accent-ink: #F0B13A;
-  --good: #8FC272; --good-soft: rgba(143, 194, 114, .14); --good-line: rgba(143, 194, 114, .45);
-  --bad: #EA8575; --bad-soft: rgba(234, 133, 117, .13); --bad-line: rgba(234, 133, 117, .42);
-  --good-ink: #8FC272; --bad-ink: #F2A193;
-  --super-bg: #8FC272; --super-ink: #14240F;
-  --bar: #0E0905;
-  --inv-bg: #F0B13A; --inv-ink: #1E140C; --inv-ink-2: #4A3410; --inv-ink-3: #5E4412;
-  --inv-rule: rgba(30, 20, 12, .22); --inv-track: rgba(30, 20, 12, .16); --inv-good: #1F5A27; --inv-bad: #8E1B10;
-  --shadow: 0 1px 2px rgba(0, 0, 0, .4);
-  color-scheme: dark;
-}
+/* Tema sempre claro, em qualquer aparelho (dono, 12/12/2026): o tema escuro automático saiu. */
 
 * { box-sizing: border-box; }
 html { scroll-padding-top: 72px; }
