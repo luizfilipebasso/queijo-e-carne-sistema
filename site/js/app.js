@@ -148,17 +148,13 @@ function abasDoPapel(ctx) {
   // Assistente administrativo (dono, 03/12/2026): a Rotina é a aba principal.
   // Desde 12/12/2026 (dono): só Rotina e Links importantes (antes também Painel e Comparar).
   if (ctx.papel === 'administrativo') return [['rotina', 'Rotina'], ['links', 'Links importantes']];
-  // Etiquetas: liberada também para dono e gerente (dono, 08/10/2026).
-  // Links importantes também para dono e gerente: são eles que enviam os PDFs (dono, 15/10/2026).
-  const abas = [['painel', 'Painel'], ['indicadores', 'Desempenho'], ...comparar, ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
-  // Metas (só o dono; dono, 10/11/2026): muda metas e prêmios da unidade "a partir do mês tal".
-  // Rotina do administrativo: o dono acompanha e cobre as ausências (dono, 03/12/2026).
-  // A aba Lançamentos saiu (dono, 12/12/2026): erros, notas, CMV e nutricionista são lançados na Rotina.
-  if (ctx.papel === 'dono') abas.splice(abas.findIndex(([a]) => a === 'etiquetas'), 0, ['rotina', 'Rotina']);
-  if (ctx.papel === 'dono') abas.push(['metas', 'Metas'], ['pessoas', 'Pessoas']);
-  // O dono não usa as Etiquetas (dono, 03/12/2026): a aba sai do acesso dele. No "Ver como" ela continua aparecendo.
-  if (ctx.papel === 'dono') abas.splice(abas.findIndex(([a]) => a === 'etiquetas'), 1);
-  return abas;
+  // Dono (dono, 12/12/2026): Painel, Comparar, Desempenho, Links importantes, Metas e Pessoas, nesta ordem.
+  // Sem Etiquetas (03/12/2026) e sem Rotina (12/12/2026): para ver a Rotina, "Ver como: Administrativo".
+  if (ctx.papel === 'dono') {
+    return [['painel', 'Painel'], ...comparar, ['indicadores', 'Desempenho'], ['links', 'Links importantes'], ['metas', 'Metas'], ['pessoas', 'Pessoas']];
+  }
+  // Gerente: Painel, Desempenho, Comparar (se tiver mais de uma unidade), Etiquetas e Links importantes.
+  return [['painel', 'Painel'], ['indicadores', 'Desempenho'], ...comparar, ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
 }
 
 // "Ver como" (só o dono; dono, 25/10/2026): mostra o sistema como um funcionário de Cozinha, Atendimento

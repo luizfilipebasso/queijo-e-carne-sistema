@@ -10,9 +10,9 @@ import { chromium } from 'playwright';
 const BASE = 'http://localhost:5173';
 // [descrição, parâmetros, abas esperadas (na ordem)]
 const CASOS = [
-  ['dono em SM', 'papel=dono&un=SM', ['painel', 'indicadores', 'comparar', 'rotina', 'links', 'metas', 'pessoas']],
-  ['dono em SP, mês encerrado', 'papel=dono&un=SP&enc=1', ['painel', 'comparar', 'rotina', 'pessoas']],
-  ['dono em SM, mês fechado', 'papel=dono&un=SM&fech=1', ['painel', 'indicadores', 'comparar', 'rotina', 'links', 'metas', 'pessoas']],
+  ['dono em SM', 'papel=dono&un=SM', ['painel', 'comparar', 'indicadores', 'links', 'metas', 'pessoas']],
+  ['dono em SP, mês encerrado', 'papel=dono&un=SP&enc=1', ['painel', 'comparar', 'pessoas']],
+  ['dono em SM, mês fechado', 'papel=dono&un=SM&fech=1', ['painel', 'comparar', 'indicadores', 'links', 'metas', 'pessoas']],
   ['administrativo em SM', 'papel=administrativo&un=SM', ['rotina', 'links']],
   ['administrativo em SP', 'papel=administrativo&un=SP', ['rotina']],
   ['gerente em SM', 'papel=gerente&un=SM', ['painel', 'indicadores', 'etiquetas', 'links']],
