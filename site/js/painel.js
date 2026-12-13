@@ -92,6 +92,9 @@ function blocoCombo(titulo, linhas, total) {
       : el('p', { class: 'section-desc' }, 'Sem dados ainda.'));
 }
 
+// Unidades sem salão de verdade: lá, pedido de salão é fiado de funcionário (dono, 13/12/2026).
+export const UNIDADES_SEM_SALAO = ['SM'];
+
 export async function telaPainel(conteudo, ctx) {
   const mes = ctx.mes;
   const u = ctx.unidade.codigo;
@@ -138,7 +141,9 @@ export async function telaPainel(conteudo, ctx) {
   const t = p.ticket;
   const metaTicket = (k) => (p.metas?.[k]?.meta ? ` · meta ${reais(p.metas[k].meta, 0)}` : '');
   // Salão (gente comendo na loja) só existe em SP: a coluna aparece quando houve pedido de salão no mês.
-  const tipos = [['balcao', 'Balcão / retirada'], ...(t.salao?.pedidos ? [['salao', 'Salão']] : []), ['delivery', 'Delivery']];
+  // Em SM, os "salão" são fiados de funcionário lançados assim por praticidade: o ticket não mostra (dono, 13/12/2026).
+  const temSalao = t.salao?.pedidos && !UNIDADES_SEM_SALAO.includes(ctx.unidade.codigo);
+  const tipos = [['balcao', 'Balcão / retirada'], ...(temSalao ? [['salao', 'Salão']] : []), ['delivery', 'Delivery']];
   const secTicket = el('section', { class: 'sec-ticket' },
     cabecalho('Ticket médio (acumulado mensal)', 'sem fiado', 'etiqueta'),
     el('div', { class: tipos.length === 3 ? 'grid-3' : 'grid-2' },

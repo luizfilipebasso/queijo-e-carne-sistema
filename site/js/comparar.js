@@ -2,7 +2,7 @@
 import { supabase } from './supabase.js';
 import { el } from './util.js';
 import { dataBR } from './lancar.js';
-import { reais, pct, cabecalho } from './painel.js';
+import { reais, pct, cabecalho, UNIDADES_SEM_SALAO } from './painel.js';
 import { avaliar, mmss } from './indicadores.js';
 
 const ROTULO_STATUS = { super: 'super meta', meta: 'na meta', fora: 'fora da meta' };
@@ -14,7 +14,9 @@ const LINHAS = [
   ['Faturamento', (x) => x.faturamento, (v) => reais(v, 0)],
   ['Pedidos', (x) => x.pedidos, (v) => Number(v).toLocaleString('pt-BR')],
   ['Ticket Balcão', (x) => x.ticket_balcao, (v) => reais(v), 'ticket_balcao'],
-  ['Ticket Salão', (x) => x.ticket_salao, (v) => reais(v)],
+  // Em SM, pedido de salão é fiado de funcionário (dono, 13/12/2026): fica "—", e o total é só o das outras unidades.
+  ['Ticket Salão', (x) => (UNIDADES_SEM_SALAO.includes(x.unidade) ? null : x.ticket_salao), (v) => reais(v), null, false,
+    (unidades) => unidades.filter((u) => !UNIDADES_SEM_SALAO.includes(u.unidade) && u.ticket_salao != null).map((u) => u.ticket_salao)[0] ?? null],
   ['Ticket Delivery', (x) => x.ticket_delivery, (v) => reais(v), 'ticket_delivery'],
   ['Tempo de cozinha', (x) => x.seg_cozinha, mmss, 'cozinha'],
   ['Tempo aguardando entregador', (x) => x.seg_aguardando, mmss, 'aguardando'],
@@ -55,7 +57,7 @@ export async function telaComparar(conteudo, ctx) {
       el('th', {}, ''),
       unidades.map((u) => el('th', {}, u.nome, el('small', {}, u.atualizado_ate ? `até ${dataBR(u.atualizado_ate).slice(0, 5)}` : 'sem dados'))),
       el('th', { class: 'cmp-total' }, 'Total'))),
-    el('tbody', {}, LINHAS.map(([rotulo, ler, formatar, chaveMeta, sempre]) => el('tr', {},
+    el('tbody', {}, LINHAS.map(([rotulo, ler, formatar, chaveMeta, sempre, lerTotal]) => el('tr', {},
       el('th', { scope: 'row' }, rotulo),
       // Indicador que a unidade não usa (sem meta valendo, ex.: aguardando em SP) fica em branco.
       unidades.map((u) => (chaveMeta && !sempre && !u.metas?.[chaveMeta]
@@ -64,7 +66,7 @@ export async function telaComparar(conteudo, ctx) {
       // CMV não se soma entre unidades: no total fica em branco.
       chaveMeta === 'cmv'
         ? el('td', { class: 'cmp-total' }, '—')
-        : el('td', { class: 'cmp-total' }, ler(data.total) === null || ler(data.total) === undefined ? '—' : formatar(Number(ler(data.total))))))),
+        : ((total) => el('td', { class: 'cmp-total' }, total === null || total === undefined ? '—' : formatar(Number(total))))(lerTotal ? lerTotal(unidades) : ler(data.total))))),
   );
 
   conteudo.append(
