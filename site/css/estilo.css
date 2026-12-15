@@ -797,3 +797,31 @@ a.doc-aviso { display: flex; gap: 10px; align-items: center; padding: 10px 12px;
 .cofre-conta { color: var(--ink-3); }
 .cofre-acoes .btn-primary, .cofre-acoes .btn-sec { width: auto; margin-top: 0; padding-left: 18px; padding-right: 18px; }
 .cofre-alerta { color: var(--bad-ink); background: var(--bad-soft); border-color: var(--bad-soft); font-weight: 600; }
+
+/* DRE (dono, 15/12/2026) */
+.dre { border: 1px solid var(--line); border-radius: 14px; background: var(--card); box-shadow: var(--shadow); padding: 18px; }
+.dre .aviso { margin: 8px 0; }
+.dre-tabela { margin-top: 12px; display: grid; gap: 6px; font-variant-numeric: tabular-nums; }
+.dre-bloco { border-top: 1px solid var(--line); padding-top: 4px; }
+.dre-linha { display: grid; grid-template-columns: minmax(0, 1fr) 130px 62px 64px; gap: 8px; align-items: baseline; padding: 4px 0; font-size: 14px; }
+.dre-nome { min-width: 0; overflow-wrap: anywhere; }
+.dre-valor, .dre-pct { text-align: right; }
+.dre-pct { color: var(--ink-3); font-size: 12.5px; }
+.dre-origem { display: inline-block; margin-left: 8px; font-size: 12px; color: var(--ink-3); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; }
+.dre-vazia .dre-valor { color: var(--ink-3); }
+.dre-grupo { font-weight: 700; }
+.dre-subtotal { font-weight: 700; background: var(--card-2); border-radius: 8px; padding: 6px 8px; margin-top: 4px; }
+.dre-negativo .dre-valor { color: var(--bad-ink); }
+.dre-auto { color: var(--ink-2); padding-left: 14px; }
+.dre-det > summary { list-style: none; cursor: pointer; }
+.dre-det > summary::-webkit-details-marker { display: none; }
+.dre-det > .dre-linha { padding-left: 14px; }
+.dre-digitar { font-size: 12.5px; text-align: right; }
+.dre-form { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--card-2); border-radius: 10px; padding: 10px; }
+.dre-form .section-desc { flex-basis: 100%; margin: 0; }
+.dre-form .cx-input { max-width: 130px; }
+.dre-form .btn-primary { width: auto; margin-top: 0; padding: 8px 18px; }
+@media (max-width: 520px) {
+  .dre-linha { grid-template-columns: minmax(0, 1fr) 104px 54px; }
+  .dre-digitar { grid-column: 1 / -1; text-align: left; }
+}

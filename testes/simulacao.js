@@ -74,7 +74,8 @@ const T = {
   consumo_clientes: [{ cliente_id: 10, pessoa_id: 'a2', geral: false }],
   consumo_atribuicoes: [{ id: 1, id_sale: 3, pessoa_id: 'a1', valor: 32 }],
   // Caixa cofre: contas do DRE inventadas, um saldo inicial, um gasto e uma sangria conferida com diferença.
-  dre_contas: [{ id: 1, grupo: 'Custos Variáveis', nome: 'Mercado', ordem: 1 }, { id: 2, grupo: 'Gastos Fixos', nome: 'Gás', ordem: 2 }],
+  dre_contas: [{ id: 1, grupo: 'Custos Variáveis', nome: 'Mercado', ordem: 1 }, { id: 2, grupo: 'Gastos Fixos', nome: 'Gás', ordem: 2 }, { id: 3, grupo: 'Custos com Vendas', nome: 'Descontos', ordem: 3, fonte: 'saipos_descontos' }, { id: 4, grupo: 'Despesas com Pessoas', nome: 'Extras Pagos em Caixa', ordem: 4, fonte: 'caixa_frees_dinheiro' }, { id: 5, grupo: 'Impostos e deduções', nome: 'ICMS', ordem: 5 }],
+  dre_valores: [{ unidade: UN, mes: MES.slice(0, 8) + '01', conta_id: 5, valor: 1500, observacao: 'Guia de teste' }],
   cofre_lancamentos: [{ id: 1, unidade: UN, data: MES, tipo: 'entrada', descricao: 'Saldo inicial', valor: 1000, conta_id: null, comprovante: null }, { id: 2, unidade: UN, data: MES, tipo: 'saida', descricao: 'Mercado de teste', valor: 80.5, conta_id: 1, comprovante: 'SM/cofre/x.jpg' }],
   cofre_sangrias: [{ unidade: UN, dia: MES, esperado: 300, recebido: 290, observacao: 'Faltou uma nota' }],
   ferias: [{ id: 1, pessoa_id: 'a2', inicio: MES, fim: MES.slice(0, 8) + '03' }],
@@ -95,7 +96,8 @@ addEventListener('unhandledrejection', (e) => erros.push(String(e.reason)));
 try { localStorage.setItem('qc_unidade', UN); } catch { /* sem armazenamento */ }
 const { supabase } = await import('/js/supabase.js');
 supabase.auth.getSession = async () => ({ data: { session: { user: { id: 'u1' } } } });
-supabase.rpc = async (n) => ({ data: { painel_mes: painel, indicadores_mes: ind, comparativo_mes: comp, avisos }[n] ?? null, error: null });
+const dre_faturamento = { pedidos: 1234, total: 98000, itens: 90000, entrega: 9000, acrescimo: 500, desconto: 1500, sem_detalhe: 0 };
+supabase.rpc = async (n) => ({ data: { painel_mes: painel, indicadores_mes: ind, comparativo_mes: comp, avisos, dre_faturamento }[n] ?? null, error: null });
 supabase.from = (t) => {
   let r = T[t] ?? [];
   const p = new Proxy({}, { get: (o, k) => (k === 'then' ? (res) => res({ data: r, error: null }) : k === 'maybeSingle' || k === 'single' ? async () => ({ data: t === 'pessoas' ? r[0] : null, error: null })

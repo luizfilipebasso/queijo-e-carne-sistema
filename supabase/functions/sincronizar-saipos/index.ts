@@ -112,6 +112,11 @@ async function sincronizarDia(unidade: Unidade, dia: string, parte: string | nul
         cancelada: v.canceled === 'Y',
         fiado: (v.payments ?? []).some((p: any) => /^FIADO/i.test(p.desc_store_payment_type ?? '')),
         total: v.total_amount ?? 0,
+        // Partes do total, para o DRE (total = itens + entrega + acréscimo − desconto).
+        valor_itens: v.total_amount_items ?? null,
+        taxa_entrega: v.delivery?.delivery_fee ?? 0,
+        desconto: v.total_discount ?? 0,
+        acrescimo: v.total_increase ?? 0,
         // Formas de pagamento, para o fechamento do caixa na Rotina.
         pagamentos: (v.payments ?? []).map((p: any) => ({
           tipo: p.desc_store_payment_type ?? null,
