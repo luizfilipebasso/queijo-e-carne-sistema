@@ -8,6 +8,7 @@ import { telaEtiquetas } from './etiquetas.js';
 import { telaLinks } from './links.js';
 import { telaMetas } from './metas.js';
 import { telaDocumentos } from './obrigatorios.js';
+import { telaCofre } from './cofre.js';
 import { telaRotina } from './rotina.js';
 import { mesAtual, mesesDisponiveis, nomeMes } from './meses.js';
 
@@ -154,7 +155,8 @@ function abasDoPapel(ctx) {
   // Links importantes saíram do acesso do dono em 13/12/2026 (os PDFs dos links ficam com o assistente).
   // Sem Etiquetas (03/12/2026) e sem Rotina (12/12/2026): para ver a Rotina, "Ver como: Administrativo".
   if (ctx.papel === 'dono') {
-    return [['painel', 'Painel'], ...comparar, ['indicadores', 'Desempenho'], ['documentos', 'Documentos'], ['metas', 'Metas'], ['pessoas', 'Pessoas']];
+    // Cofre (módulo financeiro, etapa 1; dono, 15/12/2026): por enquanto só o dono.
+    return [['painel', 'Painel'], ...comparar, ['indicadores', 'Desempenho'], ['documentos', 'Documentos'], ['cofre', 'Cofre'], ['metas', 'Metas'], ['pessoas', 'Pessoas']];
   }
   // Gerente: Painel, Desempenho, Comparar (se tiver mais de uma unidade), Etiquetas e Links importantes.
   return [['painel', 'Painel'], ['indicadores', 'Desempenho'], ...comparar, ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
@@ -204,6 +206,7 @@ function montarSistema(ctx) {
     else if (id === 'links') telaLinks(conteudo, ctx);
     else if (id === 'metas') telaMetas(conteudo, ctx);
     else if (id === 'documentos') telaDocumentos(conteudo, ctx);
+    else if (id === 'cofre') telaCofre(conteudo, ctx);
     else if (id === 'rotina') telaRotina(conteudo, ctx);
   };
   window.onhashchange = mostrar;

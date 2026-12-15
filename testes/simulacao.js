@@ -73,6 +73,10 @@ const T = {
     { id_sale: 3, data: MES, cliente_id: null, cliente_nome: null, valor_func: 41, valor_ent: 12, partes_func: [32, 9], cancelada: false }],
   consumo_clientes: [{ cliente_id: 10, pessoa_id: 'a2', geral: false }],
   consumo_atribuicoes: [{ id: 1, id_sale: 3, pessoa_id: 'a1', valor: 32 }],
+  // Caixa cofre: contas do DRE inventadas, um saldo inicial, um gasto e uma sangria conferida com diferença.
+  dre_contas: [{ id: 1, grupo: 'Custos Variáveis', nome: 'Mercado', ordem: 1 }, { id: 2, grupo: 'Gastos Fixos', nome: 'Gás', ordem: 2 }],
+  cofre_lancamentos: [{ id: 1, unidade: UN, data: MES, tipo: 'entrada', descricao: 'Saldo inicial', valor: 1000, conta_id: null, comprovante: null }, { id: 2, unidade: UN, data: MES, tipo: 'saida', descricao: 'Mercado de teste', valor: 80.5, conta_id: 1, comprovante: 'SM/cofre/x.jpg' }],
+  cofre_sangrias: [{ unidade: UN, dia: MES, esperado: 300, recebido: 290, observacao: 'Faltou uma nota' }],
   ferias: [{ id: 1, pessoa_id: 'a2', inicio: MES, fim: MES.slice(0, 8) + '03' }],
   folha_registros: [{ id: 1, pessoa_id: 'a1', tipo: 'falta', data: MES, ate: null }, { id: 2, pessoa_id: 'a1', tipo: 'atraso', data: MES, minutos: 15 }, { id: 3, pessoa_id: 'a2', tipo: 'atestado', data: MES, ate: MES.slice(0, 8) + '02', anexo: 'SM/x/atestado.jpg' }, { id: 4, pessoa_id: null, tipo: 'observacao', data: MES, observacao: 'Observação geral de teste' }],
   etiqueta_insumos: [{ id: 'a', nome: 'Descarte', categoria: 'Outros', metodos: [] }, { id: 'b', nome: 'Nutella', categoria: 'Doces', metodos: [{ metodo: 'ambiente', dias: 90 }] }],
