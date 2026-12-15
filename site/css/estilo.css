@@ -825,3 +825,23 @@ a.doc-aviso { display: flex; gap: 10px; align-items: center; padding: 10px 12px;
   .dre-linha { grid-template-columns: minmax(0, 1fr) 104px 54px; }
   .dre-digitar { grid-column: 1 / -1; text-align: left; }
 }
+
+/* Marketing (dono, 15/12/2026) */
+.mk-semanas { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 10px; margin-top: 8px; }
+.mk-semana { border: 1px solid var(--line); border-radius: 10px; padding: 10px; font-size: 13.5px; background: var(--card-2); }
+.mk-semana.mk-ok { border-color: var(--good); background: var(--good-soft); }
+.mk-selo { display: inline-block; font-size: 12px; font-weight: 600; color: var(--ink-2); background: var(--card-2); border: 1px solid var(--line); border-radius: 6px; padding: 0 6px; margin-left: 6px; }
+.mk-post .mk-selo { margin-left: 0; }
+.mk-sub { color: var(--ink-3); }
+.mk-lista > li { align-items: center; }
+.mk-post-txt { min-width: 0; flex: 1 1 260px; }
+.mk-status { width: auto; padding: 4px 8px; }
+.mk-st-publicado .mk-post-txt strong { color: var(--good-ink); }
+.mk-st-cancelado .mk-post-txt { text-decoration: line-through; color: var(--ink-3); }
+.mk-dia + .mk-dia { margin-top: 8px; }
+.mk-alerta { color: var(--accent-ink); background: var(--accent-soft); border-color: var(--accent-soft); font-weight: 600; margin-bottom: 16px; }
+.mk-frente { display: grid; grid-template-columns: minmax(0, 1fr) 110px 120px; gap: 8px; align-items: center; padding: 4px 0; border-top: 1px solid var(--line); font-size: 14px; font-variant-numeric: tabular-nums; }
+.mk-frente-cab { font-size: 12.5px; color: var(--ink-3); border-top: 0; }
+.mk-frente-gasto { text-align: right; }
+.mk-passou .mk-frente-gasto { color: var(--bad-ink); font-weight: 700; }
+.mk-frente .cx-input { width: 100%; }

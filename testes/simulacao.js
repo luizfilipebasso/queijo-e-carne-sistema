@@ -75,6 +75,12 @@ const T = {
   consumo_atribuicoes: [{ id: 1, id_sale: 3, pessoa_id: 'a1', valor: 32 }],
   // Caixa cofre: contas do DRE inventadas, um saldo inicial, um gasto e uma sangria conferida com diferença.
   dre_contas: [{ id: 1, grupo: 'Custos Variáveis', nome: 'Mercado', ordem: 1 }, { id: 2, grupo: 'Gastos Fixos', nome: 'Gás', ordem: 2 }, { id: 3, grupo: 'Custos com Vendas', nome: 'Descontos', ordem: 3, fonte: 'saipos_descontos' }, { id: 4, grupo: 'Despesas com Pessoas', nome: 'Extras Pagos em Caixa', ordem: 4, fonte: 'caixa_frees_dinheiro' }, { id: 5, grupo: 'Impostos e deduções', nome: 'ICMS', ordem: 5 }],
+  // Marketing: um post, uma data, um material, um gasto e um orçamento inventados.
+  mkt_posts: [{ id: 1, unidade: UN, data: MES, tipo: 'reels', frente: 'Instagram e Facebook (Meta)', titulo: 'Reels de teste', status: 'agendado', material_id: 1, observacao: null }],
+  mkt_datas: [{ id: 1, unidade: null, dia: MES, nome: 'Data de teste', camada: 'grande' }],
+  mkt_materiais: [{ id: 1, unidade: UN, data: MES, tipo: 'video', titulo: 'Vídeos de teste', link: 'https://drive.google.com/teste' }],
+  mkt_gastos: [{ id: 1, unidade: UN, data: MES, frente: 'Mídia offline', descricao: 'Plaquinhas de teste', valor: 500 }],
+  mkt_orcamentos: [{ unidade: UN, mes: MES.slice(0, 8) + '01', frente: 'Mídia offline', valor: 400 }],
   dre_valores: [{ unidade: UN, mes: MES.slice(0, 8) + '01', conta_id: 5, valor: 1500, observacao: 'Guia de teste' }],
   cofre_lancamentos: [{ id: 1, unidade: UN, data: MES, tipo: 'entrada', descricao: 'Saldo inicial', valor: 1000, conta_id: null, comprovante: null }, { id: 2, unidade: UN, data: MES, tipo: 'saida', descricao: 'Mercado de teste', valor: 80.5, conta_id: 1, comprovante: 'SM/cofre/x.jpg' }],
   cofre_sangrias: [{ unidade: UN, dia: MES, esperado: 300, recebido: 290, observacao: 'Faltou uma nota' }],
