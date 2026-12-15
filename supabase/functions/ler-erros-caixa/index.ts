@@ -45,7 +45,12 @@ Uma retirada só com o nome de uma pessoa, sem dizer o motivo, costuma ser vale 
 a não ser que o nome esteja na lista de nomes que significam cofre (informada na mensagem, quando houver).
 Não conte como retirada o reforço/suprimento (dinheiro que entrou).
 
-3) FREES: total em reais pago a freelancers no dia (em dinheiro ou Pix), somando o que estiver no fechamento. Se não houver, 0.
+3) FREES: o que foi pago (ou ficou a pagar) a freelancers pelo trabalho DESTE dia, separado em dois:
+- frees_dinheiro: pagos com o dinheiro do caixa (costumam estar nas retiradas, ex.: "free Fulana: 120"). Se não houver, 0.
+- frees_pix: a pagar ou pagos por Pix (ex.: lista "FREES A PAGAR PIX"). Conte só os do dia do fechamento: quando a lista
+  repete frees de outros dias (ex.: "Fulana: 270 (ontem e hoje)", "Beltrana: 150 (ontem)"), some só a parte de hoje e explique
+  em "observacao" o que ficou de fora. Se não houver, 0.
+- frees: a soma dos dois.
 4) ENTREGADORES: o pago a entregadores/teles/motoboys no dia costuma aparecer em dois lugares; devolva os dois separados, sem misturar:
 - entregadores_caixa: o valor que aparece na parte do caixa (saídas/sangrias/pagamentos registrados no caixa da Saipos). Se não aparecer, 0.
 - entregadores_obs: a soma dos valores dos entregadores anotados pela equipe nas observações (ex.: lista de teles com o valor de cada um). Se não houver, 0.
@@ -94,12 +99,14 @@ const FORMATO = {
         },
       },
       frees: { type: 'number' },
+      frees_dinheiro: { type: 'number' },
+      frees_pix: { type: 'number' },
       entregadores: { type: 'number' },
       entregadores_caixa: { type: 'number' },
       entregadores_obs: { type: 'number' },
       observacao: { type: 'string' },
     },
-    required: ['erros', 'retiradas', 'frees', 'entregadores', 'entregadores_caixa', 'entregadores_obs', 'observacao'],
+    required: ['erros', 'retiradas', 'frees', 'frees_dinheiro', 'frees_pix', 'entregadores', 'entregadores_caixa', 'entregadores_obs', 'observacao'],
     additionalProperties: false,
   },
 };
@@ -165,7 +172,7 @@ Deno.serve(async (req) => {
     const saida = JSON.parse(json) as {
       erros: { setor: string; descricao: string; valor: number; duvida: string }[];
       retiradas: { tipo: string; pessoa: string; descricao: string; valor: number; duvida: string }[];
-      frees: number; entregadores: number; entregadores_caixa: number; entregadores_obs: number; observacao: string;
+      frees: number; frees_dinheiro: number; frees_pix: number; entregadores: number; entregadores_caixa: number; entregadores_obs: number; observacao: string;
     };
     const reais = (v: unknown) => Math.max(0, Math.round(Number(v || 0) * 100) / 100);
     const erros = saida.erros.map((e) => ({
@@ -178,7 +185,8 @@ Deno.serve(async (req) => {
     }));
     console.log(JSON.stringify({ unidade, dia, fonte: texto ? 'texto' : 'pdf', erros: erros.length, retiradas: retiradas.length, entrada: r.usage.input_tokens, saida: r.usage.output_tokens }));
     return resposta({
-      erros, retiradas, frees: reais(saida.frees), entregadores: reais(saida.entregadores),
+      erros, retiradas, frees_dinheiro: reais(saida.frees_dinheiro), frees_pix: reais(saida.frees_pix),
+      frees: reais(reais(saida.frees_dinheiro) + reais(saida.frees_pix)), entregadores: reais(saida.entregadores),
       entregadores_caixa: reais(saida.entregadores_caixa), entregadores_obs: reais(saida.entregadores_obs),
       observacao: saida.observacao.trim() || undefined,
     });

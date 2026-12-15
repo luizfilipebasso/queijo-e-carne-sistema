@@ -77,9 +77,11 @@ const SAIDAS_SP = [
 ];
 // Custos do dia para o DRE do dono (07/12/2026): não entram na conta do caixa.
 // Em SP os entregadores são das plataformas (o custo vem nas taxas): só os frees.
-const FREES = { id: 'frees', rotulo: 'Frees', dica: 'Total pago aos freelancers neste dia (dinheiro e Pix).' };
+// Frees separados em dinheiro e Pix (dono, 15/12/2026); valores.frees continua sendo a soma dos dois.
+const FREES_DINHEIRO = { id: 'frees_dinheiro', rotulo: 'Frees pagos em dinheiro', dica: 'Pagos com o dinheiro do caixa neste dia (também entram nas retiradas).' };
+const FREES_PIX = { id: 'frees_pix', rotulo: 'Frees a pagar no Pix', dica: 'Só os que trabalharam neste dia; não repita os de dias anteriores.' };
 const ENTREGADORES = { id: 'entregadores', rotulo: 'Entregadores', dica: 'Total pago aos entregadores (teles) neste dia (dinheiro e Pix).' };
-const POR_UNIDADE = { SM: [SAIDAS_SM, [FREES, ENTREGADORES]], SP: [SAIDAS_SP, [FREES]] };
+const POR_UNIDADE = { SM: [SAIDAS_SM, [FREES_DINHEIRO, FREES_PIX, ENTREGADORES]], SP: [SAIDAS_SP, [FREES_DINHEIRO, FREES_PIX]] };
 
 // Unidade do caixa aberto na tela: painelCaixa e telaCaixas chamam usarUnidadeCaixa antes de desenhar.
 let UNIDADE = 'SM';
@@ -228,6 +230,8 @@ function formulario({ ctx, dia, dados, recarregar }) {
     }
     valores.faturamento = saipos.faturamento;
     valores.retiradas = retiradas?.tem() ? retiradas.soma() : null;
+    valores.frees = valores.frees_dinheiro == null && valores.frees_pix == null
+      ? null : centavos(Number(valores.frees_dinheiro ?? 0) + Number(valores.frees_pix ?? 0));
   };
   let retiradas = null;
   const totalEl = el('div', { class: 'cx-total' });
@@ -481,10 +485,12 @@ function resumoFechado({ ctx, dia, dados, recarregar }) {
 // Somas do mês para o DRE e para o cofre (só caixas fechados).
 // free = pago com o dinheiro do caixa (retiradas); substitui o lançamento na planilha de custos diários (dono, 12/12/2026).
 export function totaisDoMes(fechados) {
-  const t = { frees: 0, entregadores: 0, cofre: 0, vale: 0, free: 0 };
+  const t = { frees: 0, frees_dinheiro: 0, frees_pix: 0, entregadores: 0, cofre: 0, vale: 0, free: 0 };
   for (const x of fechados) {
     const v = x.valores ?? {};
     t.frees += Number(v.frees ?? 0);
+    t.frees_dinheiro += Number(v.frees_dinheiro ?? 0);
+    t.frees_pix += Number(v.frees_pix ?? 0);
     t.entregadores += Number(v.entregadores ?? 0);
     for (const r of v.retiradas_lista ?? []) if (['cofre', 'vale', 'free'].includes(r.tipo)) t[r.tipo] += Number(r.valor ?? 0);
   }
@@ -524,9 +530,9 @@ export function telaCaixas(alvo, ctx) {
         el('p', { class: faltas > 0 ? 'cx-falta-txt' : '' }, 'Faltas no mês: ', el('strong', {}, brl(faltas)))),
       el('div', { class: 'cx-mes-totais' },
         el('p', { class: 'cx-res-titulo' }, 'No mês (caixas fechados)'),
-        // Dono, 12/12/2026: entregadores = tudo (dinheiro e Pix); frees = só os pagos com o dinheiro do caixa
-        // (os pagos por Pix o Financeiro levanta na conciliação do extrato).
-        [...(CUSTOS_DRE.some((l) => l.id === 'entregadores') ? [['Entregadores (dinheiro e Pix)', totais.entregadores]] : []), ['Frees pagos com o dinheiro do caixa', totais.free],
+        // Dono, 12/12/2026: entregadores = tudo (dinheiro e Pix). Frees separados em dinheiro e Pix (dono, 15/12/2026).
+        [...(CUSTOS_DRE.some((l) => l.id === 'entregadores') ? [['Entregadores (dinheiro e Pix)', totais.entregadores]] : []),
+          ['Frees pagos em dinheiro', totais.frees_dinheiro], ['Frees a pagar no Pix', totais.frees_pix],
           ['Sangrias para o cofre', totais.cofre], ['Vales de funcionários', totais.vale]]
           .map(([nome, valor]) => el('div', { class: 'cx-res-linha' }, el('span', {}, nome), el('span', { class: 'cx-num' }, brl(valor))))),
       dias.length
