@@ -89,6 +89,12 @@ const T = {
     { id: 2, situacao: 'ok', prestador: 'Sistema Teste Ltda', cnpj_prestador: '22333444000155', numero: '456', emitida_em: MES, valor: 199.9, tomador: 'Empresa Teste', cnpj_tomador: '37208946000158', descricao: 'Mensalidade', link: null, unidade: UN, duvida: null, gmail_id: 'abc2' },
     { id: 3, situacao: 'ignorada', prestador: 'Clínica Teste', cnpj_prestador: '33444555000166', numero: '7', emitida_em: MES, valor: 80, tomador: 'Pessoa Teste', cnpj_tomador: '', descricao: 'Consulta', link: null, unidade: null, duvida: null, gmail_id: 'abc3' }],
   notas_emails: [{ lido_em: '2026-12-20T10:00:00Z' }],
+  // Notas de compra (Financeiro › Notas de compra): uma completa com itens e duplicata, uma só com o resumo e uma cancelada.
+  notas_compra: [
+    { chave: '1'.repeat(44), cnpj_emitente: '11222333000144', emitente: 'Fornecedor Teste SA', numero: '123', serie: '1', emitida_em: MES + 'T10:00:00-03:00', valor: 989.87, tipo_nf: '1', natureza: 'Venda', situacao: 'autorizada', completa: true, itens: [{ descricao: 'Batata teste 2,25kg', quantidade: 72, unidade: 'KG', valor_unitario: 13.49, valor: 971.28 }], duplicatas: [{ numero: '001', vencimento: MES, valor: 989.87 }], ciencia_em: null, ciencia_erro: null },
+    { chave: '2'.repeat(44), cnpj_emitente: '22333444000155', emitente: 'Bebidas Teste Ltda', numero: '', serie: '', emitida_em: MES + 'T11:00:00-03:00', valor: 500, tipo_nf: '1', natureza: '', situacao: 'autorizada', completa: false, itens: [], duplicatas: [], ciencia_em: null, ciencia_erro: null },
+    { chave: '3'.repeat(44), cnpj_emitente: '22333444000155', emitente: 'Bebidas Teste Ltda', numero: '9', serie: '1', emitida_em: MES + 'T12:00:00-03:00', valor: 80, tipo_nf: '1', natureza: 'Venda', situacao: 'cancelada', completa: true, itens: [], duplicatas: [], ciencia_em: null, ciencia_erro: null }],
+  sefaz_consultas: [{ cnpj: '37208946000158', unidade: UN, ult_nsu: '8739', max_nsu: '8739', consultado_em: '2026-12-21T10:00:00Z', erro: null, erro_em: null }],
   dre_valores: [{ unidade: UN, mes: MES.slice(0, 8) + '01', conta_id: 5, valor: 1500, observacao: 'Guia de teste' }],
   cofre_lancamentos: [{ id: 1, unidade: UN, data: MES, tipo: 'entrada', descricao: 'Saldo inicial', valor: 1000, conta_id: null, comprovante: null }, { id: 2, unidade: UN, data: MES, tipo: 'saida', descricao: 'Mercado de teste', valor: 80.5, conta_id: 1, comprovante: 'SM/cofre/x.jpg' }],
   cofre_sangrias: [{ unidade: UN, dia: MES, esperado: 300, recebido: 290, observacao: 'Faltou uma nota' }],
