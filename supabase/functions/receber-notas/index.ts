@@ -145,7 +145,8 @@ Deno.serve(async (req) => {
     const nota = {
       cnpj_prestador: digitos(lida.cnpj_prestador),
       prestador: corta(lida.prestador, 200),
-      numero: corta(lida.numero, 40),
+      // Número só com algarismos perde os zeros da frente: a prefeitura escreve 05593777 e o fornecedor 5593777.
+      numero: /^\d+$/.test(lida.numero.trim()) ? lida.numero.trim().replace(/^0+(?=\d)/, '').slice(0, 40) : corta(lida.numero, 40),
       emitida_em: dataValida(lida.data_emissao.trim()) ?? (recebido ? new Date(recebido).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) : null),
       valor: Number.isFinite(lida.valor) && lida.valor >= 0 ? Math.round(lida.valor * 100) / 100 : null,
       tomador: corta(lida.tomador, 200),
