@@ -81,6 +81,8 @@ const T = {
   mkt_materiais: [{ id: 1, unidade: UN, data: MES, tipo: 'video', titulo: 'Vídeos de teste', link: 'https://drive.google.com/teste' }],
   mkt_gastos: [{ id: 1, unidade: UN, data: MES, frente: 'Mídia offline', descricao: 'Plaquinhas de teste', valor: 500 }],
   mkt_orcamentos: [{ unidade: UN, mes: MES.slice(0, 8) + '01', frente: 'Mídia offline', valor: 400 }],
+  // Histórico do DRE: mesmo mês do ano anterior, com uma linha de nome antigo (aparece como 'só em').
+  dre_historico: [{ grupo: 'Faturamento', linha: 'Faturamento Com Produtos', ordem: 1, valor: 80000 }, { grupo: 'Faturamento', linha: 'Faturamento Com Serviço de Tele Entrega', ordem: 2, valor: 8000 }, { grupo: 'Impostos e deduções', linha: 'DAS - Simples Nacional', ordem: 3, valor: 7000 }, { grupo: 'Gastos Fixos', linha: 'Gás', ordem: 4, valor: 3000 }, { grupo: 'Custos Variáveis', linha: 'Mercado', ordem: 5, valor: -250 }, { grupo: 'Receitas Não Operacionais', linha: 'Mercadoria Bonificada/Descontos incondicionais', ordem: 6, valor: 120 }],
   dre_valores: [{ unidade: UN, mes: MES.slice(0, 8) + '01', conta_id: 5, valor: 1500, observacao: 'Guia de teste' }],
   cofre_lancamentos: [{ id: 1, unidade: UN, data: MES, tipo: 'entrada', descricao: 'Saldo inicial', valor: 1000, conta_id: null, comprovante: null }, { id: 2, unidade: UN, data: MES, tipo: 'saida', descricao: 'Mercado de teste', valor: 80.5, conta_id: 1, comprovante: 'SM/cofre/x.jpg' }],
   cofre_sangrias: [{ unidade: UN, dia: MES, esperado: 300, recebido: 290, observacao: 'Faltou uma nota' }],

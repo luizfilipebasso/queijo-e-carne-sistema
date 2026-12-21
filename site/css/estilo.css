@@ -817,6 +817,13 @@ a.doc-aviso { display: flex; gap: 10px; align-items: center; padding: 10px 12px;
 .dre-det > summary::-webkit-details-marker { display: none; }
 .dre-det > .dre-linha { padding-left: 14px; }
 .dre-digitar { font-size: 12.5px; text-align: right; }
+/* Coluna do mesmo mês do ano anterior (dono, 20/12/2026) */
+.dre-com-ant .dre-linha { grid-template-columns: minmax(0, 1fr) 118px 54px 118px 64px; }
+.dre-ant { text-align: right; color: var(--ink-2); }
+.dre-ant-neg { color: var(--bad-ink); }
+.dre-cols { font-size: 12.5px; font-weight: 600; color: var(--ink-3); padding-bottom: 0; }
+.dre-cols .dre-ant, .dre-cols .dre-pct { color: var(--ink-3); }
+.dre-sobra .dre-nome { color: var(--ink-2); }
 .dre-form { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 8px; align-items: center; background: var(--card-2); border-radius: 10px; padding: 10px; }
 .dre-form .section-desc { flex-basis: 100%; margin: 0; }
 .dre-form .cx-input { max-width: 130px; }
@@ -824,6 +831,8 @@ a.doc-aviso { display: flex; gap: 10px; align-items: center; padding: 10px 12px;
 @media (max-width: 520px) {
   .dre-linha { grid-template-columns: minmax(0, 1fr) 104px 54px; }
   .dre-digitar { grid-column: 1 / -1; text-align: left; }
+  .dre-com-ant .dre-linha { grid-template-columns: minmax(0, 1fr) 92px 92px; font-size: 13px; }
+  .dre-com-ant .dre-pct { display: none; }
 }
 
 /* Marketing (dono, 15/12/2026) */
