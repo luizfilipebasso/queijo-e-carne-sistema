@@ -6,7 +6,6 @@ import { telaIndicadores } from './indicadores.js';
 import { telaComparar } from './comparar.js';
 import { telaEtiquetas } from './etiquetas.js';
 import { telaLinks } from './links.js';
-import { telaMetas } from './metas.js';
 import { telaDocumentos } from './obrigatorios.js';
 import { telaFinanceiro } from './financeiro.js';
 // Aba Marketing desligada pelo dono em 20/12/2026 (plano guardado; para religar, volte ['marketing', 'Marketing'] no menu do dono, depois de Financeiro).
@@ -135,7 +134,7 @@ function telaEscolherSetor(ctx) {
 
 // Abas conforme o papel na unidade selecionada.
 // Em São Paulo não há Desempenho, Links importantes nem Metas (dono, 12/12/2026): os tempos e as notas ficam no Painel.
-const ABAS_FORA = { SP: ['indicadores', 'links', 'metas'] };
+const ABAS_FORA = { SP: ['indicadores', 'links'] };
 function abasDe(ctx) {
   const fora = ABAS_FORA[ctx.unidade.codigo] ?? [];
   const abas = abasDoPapel(ctx).filter(([a]) => !fora.includes(a));
@@ -153,12 +152,12 @@ function abasDoPapel(ctx) {
   // Desde 12/12/2026 (dono): só Rotina e Links importantes (antes também Painel e Comparar).
   // Documentos obrigatórios (dono, 13/12/2026): dono e assistente.
   if (ctx.papel === 'administrativo') return [['rotina', 'Rotina'], ['documentos', 'Documentos'], ['links', 'Links importantes']];
-  // Dono (dono, 12/12/2026): Painel, Comparar, Desempenho, Documentos, Metas e Pessoas, nesta ordem.
+  // Dono (dono, 12/12 e 20/12/2026): Painel, Comparar, Desempenho, Documentos, Financeiro e Acessos (antes "Pessoas"; a aba Metas saiu: edita-se no Desempenho).
   // Links importantes saíram do acesso do dono em 13/12/2026 (os PDFs dos links ficam com o assistente).
   // Sem Etiquetas (03/12/2026) e sem Rotina (12/12/2026): para ver a Rotina, "Ver como: Administrativo".
   if (ctx.papel === 'dono') {
     // Financeiro (dono, 15/12/2026): módulo financeiro numa aba só (DRE e Cofre); por enquanto só o dono.
-    return [['painel', 'Painel'], ...comparar, ['indicadores', 'Desempenho'], ['documentos', 'Documentos'], ['financeiro', 'Financeiro'], ['metas', 'Metas'], ['pessoas', 'Pessoas']];
+    return [['painel', 'Painel'], ...comparar, ['indicadores', 'Desempenho'], ['documentos', 'Documentos'], ['financeiro', 'Financeiro'], ['pessoas', 'Acessos']];
   }
   // Gerente: Painel, Desempenho, Comparar (se tiver mais de uma unidade), Etiquetas e Links importantes.
   return [['painel', 'Painel'], ['indicadores', 'Desempenho'], ...comparar, ['etiquetas', 'Etiquetas'], ['links', 'Links importantes']];
@@ -206,7 +205,6 @@ function montarSistema(ctx) {
     else if (id === 'comparar') telaComparar(conteudo, ctx);
     else if (id === 'etiquetas') telaEtiquetas(conteudo, ctx);
     else if (id === 'links') telaLinks(conteudo, ctx);
-    else if (id === 'metas') telaMetas(conteudo, ctx);
     else if (id === 'documentos') telaDocumentos(conteudo, ctx);
     else if (id === 'financeiro') telaFinanceiro(conteudo, ctx);
     else if (id === 'marketing') telaMarketing(conteudo, ctx);

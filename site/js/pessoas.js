@@ -1,4 +1,4 @@
-// Tela Pessoas (só o dono): autorizar e-mails, definir em quais unidades cada pessoa trabalha
+// Aba Acessos (antes "Pessoas"; só o dono): autorizar e-mails, definir em quais unidades cada pessoa trabalha
 // (papel e setor em cada uma), confirmar setores e desativar acessos.
 import { supabase } from './supabase.js';
 import { el, limpar, ROTULO_PAPEL, ROTULO_SETOR, avisar } from './util.js';

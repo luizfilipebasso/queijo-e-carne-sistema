@@ -5,6 +5,7 @@ import { el, limpar, avisar } from './util.js';
 import { dataBR } from './lancar.js';
 import { rotuloMes } from './meses.js';
 import { pct, reais, cabecalho } from './painel.js';
+import { prepararEditorMetas } from './metas.js';
 
 const ROTULO_STATUS = { super: 'Super meta', meta: 'Na meta', fora: 'Fora da meta' };
 // Indicadores que dão prêmio. As duas visitas da nutricionista usam a mesma meta ("nutri").
@@ -138,12 +139,12 @@ function textoMeta(m, formatar, prefixo = 'até') {
 }
 
 // "atingido": cartão com fundo de meta batida. Nos cartões com dois itens, só quando os dois batem (como no protótipo).
-function card({ titulo, sub, publico, tom, premioValor, atingido = premioValor > 0, corpo }) {
+function card({ titulo, sub, publico, tom, premioValor, atingido = premioValor > 0, corpo, editar = null }) {
   return el('div', { class: `ind-card${tom ? ' tone-' + tom : ''}${atingido ? ' reached' : ''}${tom === 'super' ? ' reached-super' : ''}` },
     el('div', { class: 'ind-head' },
       el('div', {}, el('p', { class: 'ind-title' }, titulo), el('p', { class: 'ind-sub' }, sub), el('span', { class: 'ind-aud' }, publico)),
       recompensa(premioValor)),
-    corpo);
+    corpo, editar);
 }
 
 function linha(rotulo, detalhe, valor, status, pendente, premioValor) {
@@ -154,14 +155,15 @@ function linha(rotulo, detalhe, valor, status, pendente, premioValor) {
     recompensa(premioValor));
 }
 
+const CHAVE_NOTA = { iFood: 'ifood', Keeta: 'keeta', '99food': 'f99' };
 const ROTULO_PUBLICO = { todos: 'Todos', cozinha: 'Cozinha', atendimento: 'Atendimento', producao: 'Produção' };
 const rotuloPublico = (m) => (m?.publico ? m.publico.split(',').map((x) => ROTULO_PUBLICO[x] ?? x).join(' e ') : '—');
 
-function cardTempo(titulo, item, mes, extra, quais = 'só entregas') {
+function cardTempo(titulo, item, mes, extra, quais = 'só entregas', editar = null) {
   const m = item.meta;
   const diferenca = item.valor !== null && m ? Math.round(item.valor - m.meta) : null;
   return card({
-    titulo, sub: `${quais}, ${rotuloMes(mes)}, sem fiado`, publico: rotuloPublico(m), tom: item.status, premioValor: item.premio,
+    titulo, sub: `${quais}, ${rotuloMes(mes)}, sem fiado`, publico: rotuloPublico(m), tom: item.status, premioValor: item.premio, editar,
     corpo: el('div', {},
       el('p', { class: 'ind-label' }, 'Tempo médio'),
       el('div', { class: 'ind-valuerow' }, el('p', { class: 'ind-value' }, item.valor !== null ? mmss(item.valor) : '—'), selo(item.status, 'Sem dados')),
@@ -176,8 +178,11 @@ function cardTempo(titulo, item, mes, extra, quais = 'só entregas') {
 // "setor" (funcionário de Cozinha, Atendimento ou Produção): mostra só os cartões e o prêmio do próprio setor + os de todos
 // (dono, 25/10/2026). Sem setor (dono, gerente, setor ainda não informado), mostra tudo.
 // "fechamento" (só o dono): { fechar(premios), reabrir() } para os botões de fechar e reabrir o mês.
-export function renderizarIndicadores(conteudo, d, { titulo, setor = null, fechamento = null } = {}) {
+// "editarMeta" (só o dono; dono, 20/12/2026, no lugar da aba Metas): editarMeta(chave, rótulo) devolve o botão
+// "Editar meta" com o formulário daquele indicador.
+export function renderizarIndicadores(conteudo, d, { titulo, setor = null, fechamento = null, editarMeta = null } = {}) {
   const r = calcular(d);
+  const ed = (...chaves) => (editarMeta ? chaves.map(([k, rotulo]) => editarMeta(k, rotulo)) : null);
   // Mês fechado pelo dono (dono, 10/11/2026): os números são o retrato gravado no fechamento, e o prêmio é o gravado.
   const fechado = d.fechamento ?? null;
   const previa = !d.mes_fechado && !fechado;
@@ -234,7 +239,7 @@ export function renderizarIndicadores(conteudo, d, { titulo, setor = null, fecha
   const cmvStatus = r.cmv.status ?? r.cmv.statusPrevia;
   const cmvPremio = r.cmv.status ? r.cmv.premio : r.cmv.premioPrevia;
   const cardCmv = card({
-    titulo: 'CMV', sub: 'média das 2 quinzenas; vale com o mês fechado', publico: rotuloPublico(r.cmv.meta), tom: cmvStatus, premioValor: cmvPremio,
+    titulo: 'CMV', sub: 'média das 2 quinzenas; vale com o mês fechado', publico: rotuloPublico(r.cmv.meta), tom: cmvStatus, premioValor: cmvPremio, editar: ed(['cmv']),
     corpo: el('div', {},
       el('p', { class: 'ind-label' }, d.mes_fechado ? 'Mês fechado' : 'Média parcial'),
       el('div', { class: 'ind-valuerow' }, el('p', { class: 'ind-value' }, r.cmv.valor !== null ? pct(r.cmv.valor) : '—'),
@@ -259,6 +264,7 @@ export function renderizarIndicadores(conteudo, d, { titulo, setor = null, fecha
     titulo: plataformas.length > 1 ? 'Notas das plataformas' : 'Nota do iFood', sub: 'média das notas lançadas no mês', publico: rotuloPublico(r.ifood.meta),
     tom: plataformas.some(([, p]) => p.status === 'fora') ? 'fora' : null, premioValor: plataformas.reduce((s, [, p]) => s + p.premio, 0),
     atingido: plataformas.every(([, p]) => p.premio > 0),
+    editar: ed(...plataformas.map(([nome, p]) => [CHAVE_NOTA[nome], plataformas.length > 1 ? nome : null])),
     corpo: el('div', {},
       el('p', { class: 'ind-meta' }, textoMeta(r.ifood.meta, nota) + (plataformas.length > 1 ? ' Para cada plataforma.' : '')),
       el('div', { class: 'ind-detail ind-detail-plain' },
@@ -269,6 +275,7 @@ export function renderizarIndicadores(conteudo, d, { titulo, setor = null, fecha
     titulo: 'Relatórios da Nutricionista', sub: '2 visitas por mês, cada uma com sua meta', publico: rotuloPublico(r.nutri1.meta),
     tom: [r.nutri1.status, r.nutri2.status].includes('fora') ? 'fora' : null, premioValor: r.nutri1.premio + r.nutri2.premio,
     atingido: r.nutri1.premio > 0 && r.nutri2.premio > 0,
+    editar: ed(['nutri']),
     corpo: el('div', {},
       el('p', { class: 'ind-meta' }, textoMeta(r.nutri1.meta, pct0) + ' Em cada visita.'),
       el('div', { class: 'ind-detail ind-detail-plain' },
@@ -283,7 +290,7 @@ export function renderizarIndicadores(conteudo, d, { titulo, setor = null, fecha
     return card({
       titulo: setor ? `Erros ${ROTULO_SETOR[setor].toLowerCase()}` : 'Erros',
       sub: rotuloMes(d.mes) === 'mês vigente' ? 'acumulado do mês vigente' : `acumulado de ${rotuloMes(d.mes)}`,
-      publico: rotuloPublico(e.meta), tom: e.status, premioValor: e.premio,
+      publico: rotuloPublico(e.meta), tom: e.status, premioValor: e.premio, editar: ed([setor ? `erros_${setor}` : 'erros']),
       corpo: el('div', {},
         el('p', { class: 'ind-label' }, 'Percentual de erros'),
         el('div', { class: 'ind-valuerow' }, el('p', { class: 'ind-value' }, e.valor !== null ? pct(e.valor, 2) : '—'), selo(e.status, 'Sem lançamento')),
@@ -321,7 +328,7 @@ export function renderizarIndicadores(conteudo, d, { titulo, setor = null, fecha
     return card({
       titulo: 'Burgers vendidos',
       sub: rotuloMes(d.mes) === 'mês vigente' ? 'acumulado do mês vigente' : `acumulado de ${rotuloMes(d.mes)}`,
-      publico: rotuloPublico(m), tom, premioValor: b.statusProjecao ? b.premioPrevia : b.premio,
+      publico: rotuloPublico(m), tom, premioValor: b.statusProjecao ? b.premioPrevia : b.premio, editar: ed(['burgers']),
       corpo: el('div', {},
         el('p', { class: 'ind-label' }, 'Avulsos + dentro de combos'),
         el('div', { class: 'ind-valuerow' }, el('p', { class: 'ind-value' }, b.valor !== null ? inteiroBR(b.valor) : '—'),
@@ -348,10 +355,10 @@ export function renderizarIndicadores(conteudo, d, { titulo, setor = null, fecha
     el('div', { class: 'ind-grid' },
       resumo,
       r.aguardando.meta && ve(r.aguardando.meta) && cardTempo('Tempo Aguardando Entregador', r.aguardando, d.mes,
-        r.aguardando.excluidos ? `${r.aguardando.excluidos} pedido(s) acima de ${Math.round(r.aguardando.limiteSeg / 60)} min fora da média` : 'entregas do mês'),
+        r.aguardando.excluidos ? `${r.aguardando.excluidos} pedido(s) acima de ${Math.round(r.aguardando.limiteSeg / 60)} min fora da média` : 'entregas do mês', undefined, ed(['aguardando'])),
       ve(r.cozinha.meta) && cardTempo(cozinhaTodos ? 'Tempo de preparo' : 'Tempo de Produção na Cozinha', r.cozinha, d.mes,
         r.cozinha.excluidos ? `${r.cozinha.excluidos} pedido(s) acima de ${limiteMin} min fora da média` : quaisCozinha,
-        cozinhaTodos ? 'entregas, balcão e salão' : 'só entregas'),
+        cozinhaTodos ? 'entregas, balcão e salão' : 'só entregas', ed(['cozinha'])),
       ...(r.errosUnificado ? [ve(r.erros.meta) && cardErros(null)] : ['atendimento', 'cozinha'].filter((x) => ve(r[`erros_${x}`].meta)).map(cardErros)),
       r.burgers.meta && ve(r.burgers.meta) && cardBurgers(),
       ve(r.cmv.meta) && cardCmv, ve(r.ifood.meta) && cardNotas, ve(r.nutri1.meta) && cardNutri)),
@@ -366,6 +373,8 @@ export async function telaIndicadores(conteudo, ctx) {
     return;
   }
   const setor = ctx.papel === 'funcionario' ? (ctx.vinculo?.setor ?? ctx.vinculo?.setor_indicado ?? null) : null;
+  const recarregar = () => { limpar(conteudo); telaIndicadores(conteudo, ctx); };
+  const editarMeta = ctx.papel === 'dono' ? await prepararEditorMetas(ctx, recarregar) : null;
   const acao = async (rpc, params, feito) => {
     const { error: e } = await supabase.rpc(rpc, { p_unidade: ctx.unidade.codigo, p_mes: mes, ...params });
     if (e) return avisar(e.message, 'erro');
@@ -380,5 +389,6 @@ export async function telaIndicadores(conteudo, ctx) {
       fechar: (premios) => acao('fechar_mes', { p_premios: premios }, 'Mês fechado.'),
       reabrir: () => acao('reabrir_mes', {}, 'Mês reaberto.'),
     } : null,
+    editarMeta,
   });
 }

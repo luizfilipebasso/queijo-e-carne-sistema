@@ -1,6 +1,6 @@
 // Tela Painel (dono e gerente): vendas do mês vindas da Saipos.
 import { supabase } from './supabase.js';
-import { el } from './util.js';
+import { el, limpar } from './util.js';
 import { dataBR } from './lancar.js';
 import { rotuloMes } from './meses.js';
 import { icone } from './icones.js';
@@ -151,6 +151,12 @@ export async function telaPainel(conteudo, ctx) {
         el('p', { class: 'stat-sub' }, rotulo), el('p', { class: 'stat-value' }, t[k]?.valor ? reais(t[k].valor) : '—'),
         el('p', { class: 'stat-sub' }, `${inteiro(t[k]?.pedidos)} pedidos${metaTicket(`ticket_${k}`)}`)))),
   );
+  // Dono: muda a meta de referência do ticket aqui mesmo (antes ficava na aba Metas; dono, 20/12/2026).
+  if (ctx.papel === 'dono') {
+    const { prepararEditorMetas } = await import('./metas.js');
+    const editor = await prepararEditorMetas(ctx, () => { limpar(conteudo); telaPainel(conteudo, ctx); });
+    secTicket.append(...['balcao', 'delivery'].map((k) => editor(`ticket_${k}`, k === 'balcao' ? 'Balcão' : 'Delivery')).filter(Boolean));
+  }
 
   const fimQuinzena = (inicio) => {
     const [a, m, d] = inicio.split('-').map(Number);

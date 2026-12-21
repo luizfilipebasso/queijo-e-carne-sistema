@@ -1,12 +1,14 @@
-// Tela Metas (só o dono; dono, 10/11/2026): muda a meta, a super meta e os prêmios de cada indicador da unidade
-// selecionada, sempre "a partir do mês tal" (mês atual ou o próximo), sem reescrever os meses anteriores.
+// Edição de metas e prêmios (só o dono; dono, 10/11/2026): muda a meta, a super meta e os prêmios de cada indicador da
+// unidade selecionada, sempre "a partir do mês tal" (mês atual ou o próximo), sem reescrever os meses anteriores.
+// Desde 20/12/2026 (dono) não há mais aba Metas: cada cartão do Desempenho tem o botão "Editar meta" (só o dono),
+// montado por prepararEditorMetas.
 // Até o dia 10 também dá para corrigir o mês que acabou de passar, só ele (dono, 04/12/2026).
 // Ligar ou desligar um indicador numa unidade continua sendo por SQL (meta com início em 2099 = desligada).
 import { supabase } from './supabase.js';
-import { el, limpar, avisar } from './util.js';
-import { hojeBrasil, dataBR } from './lancar.js';
+import { el, avisar } from './util.js';
+import { hojeBrasil } from './lancar.js';
 import { nomeMes } from './meses.js';
-import { reais, cabecalho } from './painel.js';
+import { reais } from './painel.js';
 import { mmss } from './indicadores.js';
 
 // Como cada indicador é digitado e mostrado: tempo (mm:ss, guardado em segundos), pct, nota, inteiro ou reais.
@@ -25,7 +27,6 @@ const INDICADORES = [
   ['ticket_balcao', 'Ticket médio Balcão (só referência)', 'reais'],
   ['ticket_delivery', 'Ticket médio Delivery (só referência)', 'reais'],
 ];
-const PUBLICO = { todos: 'Todos', cozinha: 'Cozinha', atendimento: 'Atendimento', producao: 'Produção' };
 const numeroBR = (v, casas) => Number(v).toLocaleString('pt-BR', { minimumFractionDigits: casas, maximumFractionDigits: casas });
 const MOSTRAR = {
   tempo: (v) => mmss(Number(v)),
@@ -52,7 +53,9 @@ function ler(tipo, texto) {
 }
 const paraCampo = (tipo, v) => (v === null || v === undefined ? '' : tipo === 'tempo' ? mmss(Number(v)) : String(Number(v)).replace('.', ','));
 
-export async function telaMetas(conteudo, ctx) {
+// Carrega as metas da unidade e devolve editor(chave): o botão "Editar meta" + o formulário daquele indicador
+// (null se o indicador não vale na unidade). "recarregar" é chamado depois de salvar.
+export async function prepararEditorMetas(ctx, recarregar) {
   const unidade = ctx.unidade.codigo;
   const mesAtual = hojeBrasil().slice(0, 8) + '01';
   const [ano, mes] = mesAtual.split('-').map(Number);
@@ -68,11 +71,14 @@ export async function telaMetas(conteudo, ctx) {
       : Promise.resolve({ data: null }),
   ]);
   if (error) {
-    conteudo.append(el('section', {}, el('p', { class: 'aviso aviso-erro' }, 'Erro ao carregar as metas: ' + error.message)));
-    return;
+    avisar('Erro ao carregar as metas para edição: ' + error.message, 'erro');
+    return () => null;
   }
 
-  const cartao = ([chave, nome, tipo]) => {
+  return (chave, rotulo) => {
+    const def = INDICADORES.find((i) => i[0] === chave);
+    if (!def) return null;
+    const [, nome, tipo] = def;
     const doIndicador = linhas.filter((l) => l.indicador === chave);
     // Vale hoje: a mais recente que já começou. Agendada: a que começa no próximo mês (2099 = desligada, não entra).
     const atual = doIndicador.filter((l) => l.vale_a_partir_de <= mesAtual).pop();
@@ -115,7 +121,10 @@ export async function telaMetas(conteudo, ctx) {
         ? `Os meses anteriores não mudam. Até o dia ${DIA_LIMITE_MES_ANTERIOR} dá para corrigir ${nomeMes(mesAnterior).toLowerCase()}; aí só ele muda.`
         : 'Os meses anteriores não mudam. Mês já fechado continua com os valores gravados no fechamento.'),
       el('button', { type: 'submit', class: 'btn-primary' }, 'Salvar'));
-    const botao = el('button', { type: 'button', class: 'btn-sec', onclick: () => { formulario.hidden = !formulario.hidden; } }, 'Alterar');
+    const botao = el('button', {
+      type: 'button', class: 'btn-link meta-editar', 'aria-expanded': 'false',
+      onclick: () => { formulario.hidden = !formulario.hidden; botao.setAttribute('aria-expanded', String(!formulario.hidden)); },
+    }, rotulo ? `Editar meta · ${rotulo}` : 'Editar meta');
 
     formulario.addEventListener('submit', async (evento) => {
       evento.preventDefault();
@@ -151,23 +160,12 @@ export async function telaMetas(conteudo, ctx) {
       const { error: erro } = await supabase.from('metas').upsert(gravar, { onConflict: 'unidade,indicador,vale_a_partir_de' });
       if (erro) return avisar('Não foi possível salvar: ' + erro.message, 'erro');
       avisar('Meta salva.');
-      limpar(conteudo);
-      telaMetas(conteudo, ctx);
+      recarregar();
     });
 
-    return el('div', { class: 'meta-item' },
-      el('div', { class: 'pessoa-row' },
-        el('div', { class: 'pessoa-info' },
-          el('div', { class: 'pessoa-nome' }, nome, temPremio && el('span', { class: 'tag-inline' }, atual.publico.split(',').map((p) => PUBLICO[p] ?? p).join(' e '))),
-          el('div', { class: 'pessoa-meta' }, `${resumo(atual)} · desde ${dataBR(atual.vale_a_partir_de).slice(3)}`),
-          agendada && el('div', { class: 'pessoa-meta meta-agendada' }, `A partir de ${nomeMes(proximoMes).toLowerCase()}: ${resumo(agendada)}`)),
-        botao),
-      formulario);
+    return el('div', { class: 'meta-editor' },
+      botao,
+      agendada && el('p', { class: 'et-dica meta-agendada' }, `A partir de ${nomeMes(proximoMes).toLowerCase()}: ${resumo(agendada)}`),
+      el('div', { class: 'meta-form-wrap' }, formulario));
   };
-
-  conteudo.append(el('section', {},
-    cabecalho(`Metas e prêmios · ${ctx.unidade.nome}`, 'valores que valem hoje', 'alvo'),
-    el('p', { class: 'section-desc' },
-      'Só aparecem os indicadores ligados nesta unidade. Para ligar ou desligar um indicador, ou mudar quem recebe, fale com quem cuida do sistema.'),
-    INDICADORES.map(cartao)));
 }
