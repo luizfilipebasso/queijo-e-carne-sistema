@@ -95,6 +95,14 @@ const T = {
     { chave: '2'.repeat(44), cnpj_emitente: '22333444000155', emitente: 'Bebidas Teste Ltda', numero: '', serie: '', emitida_em: MES + 'T11:00:00-03:00', valor: 500, tipo_nf: '1', natureza: '', situacao: 'autorizada', completa: false, itens: [], duplicatas: [], ciencia_em: null, ciencia_erro: null },
     { chave: '3'.repeat(44), cnpj_emitente: '22333444000155', emitente: 'Bebidas Teste Ltda', numero: '9', serie: '1', emitida_em: MES + 'T12:00:00-03:00', valor: 80, tipo_nf: '1', natureza: 'Venda', situacao: 'cancelada', completa: true, itens: [], duplicatas: [], ciencia_em: null, ciencia_erro: null }],
   sefaz_consultas: [{ cnpj: '37208946000158', unidade: UN, ult_nsu: '8739', max_nsu: '8739', consultado_em: '2026-12-21T10:00:00Z', erro: null, erro_em: null }],
+  // Extratos (Financeiro › Extratos): uma conta, uma linha pendente com sugestão pelo histórico, uma pendente sem sugestão e uma já escolhida.
+  extrato_contas: [{ id: 1, unidade: UN, banco: '748', agencia: '0123', conta: '45678-9', nome: 'Sicredi teste', saldo: 9876.54, saldo_em: MES }],
+  extrato_importacoes: [{ id: 1, conta_id: 1, arquivo: 'extrato.ofx', inicio: MES, fim: MES, linhas: 3, novas: 3, importado_em: '2026-12-22T10:00:00Z' }],
+  extrato_lancamentos: [
+    { id: 1, conta_id: 1, unidade: UN, fitid: 'a', data: MES, valor: -989.87, tipo: 'DEBIT', descricao: 'PIX ENVIADO FORNECEDOR TESTE', chave: 'PIX ENVIADO FORNECEDOR TESTE', situacao: 'pendente', dre_conta_id: null, motivo: null, observacao: null },
+    { id: 2, conta_id: 1, unidade: UN, fitid: 'b', data: MES, valor: 500, tipo: 'CREDIT', descricao: 'REPASSE TESTE', chave: 'REPASSE TESTE', situacao: 'pendente', dre_conta_id: null, motivo: null, observacao: null },
+    { id: 3, conta_id: 1, unidade: UN, fitid: 'c', data: MES, valor: -80, tipo: 'DEBIT', descricao: 'GAS TESTE', chave: 'GAS TESTE', situacao: 'sem_nota', dre_conta_id: 2, motivo: null, observacao: 'Botijão' }],
+  extrato_regras: [{ unidade: UN, chave: 'PIX ENVIADO FORNECEDOR TESTE', situacao: 'sem_nota', dre_conta_id: 1, motivo: null }],
   dre_valores: [{ unidade: UN, mes: MES.slice(0, 8) + '01', conta_id: 5, valor: 1500, observacao: 'Guia de teste' }],
   cofre_lancamentos: [{ id: 1, unidade: UN, data: MES, tipo: 'entrada', descricao: 'Saldo inicial', valor: 1000, conta_id: null, comprovante: null }, { id: 2, unidade: UN, data: MES, tipo: 'saida', descricao: 'Mercado de teste', valor: 80.5, conta_id: 1, comprovante: 'SM/cofre/x.jpg' }],
   cofre_sangrias: [{ unidade: UN, dia: MES, esperado: 300, recebido: 290, observacao: 'Faltou uma nota' }],
