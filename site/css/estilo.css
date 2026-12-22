@@ -789,7 +789,7 @@ a.doc-aviso { display: flex; gap: 10px; align-items: center; padding: 10px 12px;
 .cofre-numeros .cofre-negativo { color: var(--bad-ink); }
 .cofre-grupos { list-style: none; padding-left: 0; }
 .cofre-grupos li { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding-top: 4px; }
-.cofre .qb-lista { list-style: none; padding-left: 0; }
+.cofre .qb-lista { list-style: none; padding-left: 0; grid-template-columns: minmax(0, 1fr); }
 .cofre-pendente { display: grid; gap: 6px; padding: 8px 0; border-top: 1px solid var(--line); }
 .cofre-acoes { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
 .cofre-acoes .cx-input { max-width: 130px; }

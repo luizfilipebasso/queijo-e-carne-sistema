@@ -101,6 +101,8 @@ try {
 }
 if (falhas.length) {
   console.error(`\n${falhas.length} problema(s):\n- ${falhas.join('\n- ')}`);
+  // No GitHub, cada problema vira um aviso da execução (fica visível na página da execução, sem abrir o registro inteiro).
+  if (process.env.GITHUB_ACTIONS) for (const f of falhas) console.log(`::error::${f.replace(/[\r\n]+/g, ' ')}`);
   process.exit(1);
 }
 console.log('\nTodas as telas conferidas, sem erro.');
