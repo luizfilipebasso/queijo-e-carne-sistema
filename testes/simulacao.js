@@ -37,7 +37,7 @@ const R = {
   dono: { p: { id: 'p0', nome: 'Dono Teste', ativo: true, user_id: 'u1', eh_dono: true }, v: [], u: U },
   gerente: { p: { id: 'p1', nome: 'Gerente Teste', ativo: true, user_id: 'u1', eh_dono: false }, v: [{ pessoa_id: 'p1', unidade: UN, papel: 'gerente', setor: null, ativo: true }], u: [uAtual] },
   administrativo: { p: { id: 'p2', nome: 'Assistente Teste', ativo: true, user_id: 'u1', eh_dono: false }, v: [{ pessoa_id: 'p2', unidade: UN, papel: 'administrativo', setor: null, ativo: true }], u: [uAtual] },
-  funcionario: { p: { id: 'p1', nome: 'Func Teste', ativo: true, user_id: 'u1', eh_dono: false }, v: [{ pessoa_id: 'p1', unidade: UN, papel: 'funcionario', setor: q.get('setor') || 'atendimento', ativo: true }], u: [uAtual] },
+  funcionario: { p: { id: 'p1', nome: 'Func Teste', ativo: true, user_id: 'u1', eh_dono: false }, v: [{ pessoa_id: 'p1', unidade: UN, papel: 'funcionario', setor: q.get('setor') || 'atendimento', ativo: true, acesso_cofre: Boolean(q.get('cofre')) }], u: [uAtual] },
 }[PAPEL];
 // Rotina do administrativo: o caixa de ontem fechado e uma tarefa "não se aplica".
 const HOJE = new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' });
@@ -125,7 +125,8 @@ try { localStorage.setItem('qc_unidade', UN); } catch { /* sem armazenamento */ 
 const { supabase } = await import('/js/supabase.js');
 supabase.auth.getSession = async () => ({ data: { session: { user: { id: 'u1' } } } });
 const dre_faturamento = { pedidos: 1234, total: 98000, itens: 90000, entrega: 9000, acrescimo: 500, desconto: 1500, sem_detalhe: 0 };
-supabase.rpc = async (n) => ({ data: { painel_mes: painel, indicadores_mes: ind, comparativo_mes: comp, avisos, dre_faturamento }[n] ?? null, error: null });
+const cofre_caixas = [{ dia: ONTEM, sangria: 450 }, { dia: MES, sangria: 300 }];
+supabase.rpc = async (n) => ({ data: { painel_mes: painel, indicadores_mes: ind, comparativo_mes: comp, avisos, dre_faturamento, cofre_caixas }[n] ?? null, error: null });
 supabase.from = (t) => {
   let r = T[t] ?? [];
   const p = new Proxy({}, { get: (o, k) => (k === 'then' ? (res) => res({ data: r, error: null }) : k === 'maybeSingle' || k === 'single' ? async () => ({ data: t === 'pessoas' ? r[0] : null, error: null })

@@ -8,6 +8,7 @@ import { telaEtiquetas } from './etiquetas.js';
 import { telaLinks } from './links.js';
 import { telaDocumentos } from './obrigatorios.js';
 import { telaFinanceiro } from './financeiro.js';
+import { telaCofre } from './cofre.js';
 // Aba Marketing desligada pelo dono em 20/12/2026 (plano guardado; para religar, volte ['marketing', 'Marketing'] no menu do dono, depois de Financeiro).
 import { telaMarketing } from './marketing.js';
 import { telaRotina } from './rotina.js';
@@ -138,6 +139,8 @@ const ABAS_FORA = { SP: ['indicadores', 'links'] };
 function abasDe(ctx) {
   const fora = ABAS_FORA[ctx.unidade.codigo] ?? [];
   const abas = abasDoPapel(ctx).filter(([a]) => !fora.includes(a));
+  // Acesso ao cofre (dono, 22/12/2026; o gerente de produção de SM): aba Cofre logo depois da aba principal.
+  if (ctx.papel !== 'dono' && ctx.vinculo?.acesso_cofre) abas.splice(Math.min(1, abas.length), 0, ['cofre', 'Cofre']);
   return abas.length ? abas : [['etiquetas', 'Etiquetas']];
 }
 function abasDoPapel(ctx) {
@@ -207,6 +210,7 @@ function montarSistema(ctx) {
     else if (id === 'links') telaLinks(conteudo, ctx);
     else if (id === 'documentos') telaDocumentos(conteudo, ctx);
     else if (id === 'financeiro') telaFinanceiro(conteudo, ctx);
+    else if (id === 'cofre') telaCofre(conteudo, ctx);
     else if (id === 'marketing') telaMarketing(conteudo, ctx);
     else if (id === 'rotina') telaRotina(conteudo, ctx);
   };

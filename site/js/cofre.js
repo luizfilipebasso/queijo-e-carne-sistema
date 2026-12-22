@@ -5,7 +5,9 @@
 // - Lançamentos (cofre_lancamentos): gasto (com a conta do DRE, tabela dre_contas) ou entrada (saldo inicial, aporte);
 //   comprovante opcional (foto ou PDF) no bucket privado "rotina", pasta <unidade>/cofre/AAAA-MM/.
 // - Saldo = entradas + sangrias recebidas − gastos, desde o primeiro lançamento.
-// Por enquanto só o dono vê (regras do banco); o gerente de produção ganha acesso depois.
+// Quem vê: o dono e quem tem "acesso ao cofre" no vínculo com a unidade (gerente de produção de SM, dono 22/12/2026; aba Cofre
+// própria). Essa pessoa lança só gastos, sempre com o comprovante, confere sangrias e apaga o que ela mesma fez, só no mesmo dia
+// (regras no banco, migração 20261222000062). As sangrias dos caixas vêm de public.cofre_caixas (não abre o resto do caixa).
 import { supabase } from './supabase.js';
 import { el, avisar } from './util.js';
 import { cabecalho } from './painel.js';
@@ -19,10 +21,6 @@ const brl = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFract
 const centavos = (v) => Math.round(Number(v || 0) * 100) / 100;
 const dataBR = (iso) => `${iso.slice(8, 10)}/${iso.slice(5, 7)}`;
 const fimDoMes = (mes01) => somarDias(somarDias(mes01, 32).slice(0, 7) + '-01', -1);
-
-// Soma das sangrias para o cofre de um caixa fechado.
-export const sangriaDoCaixa = (c) => centavos((c.valores?.retiradas_lista ?? [])
-  .filter((r) => r.tipo === 'cofre').reduce((s, r) => s + Number(r.valor || 0), 0));
 
 // Saldo e totais a partir das listas (função pura, usada também no teste).
 export function resumoCofre({ lancamentos, conferidas }) {
@@ -53,6 +51,10 @@ async function enviarComprovante(unidade, data, arq) {
 
 export async function telaCofre(conteudo, ctx) {
   const unidade = ctx.unidade.codigo;
+  const dono = ctx.papel === 'dono' || Boolean(ctx.eu?.eh_dono);
+  const eu = ctx.eu?.user_id ?? null;
+  // Fora o dono, cada um só apaga o que ele mesmo lançou ou conferiu, e só no mesmo dia.
+  const podeApagar = (quem, quando) => dono || (quem && quem === eu && quando && new Date(quando).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }) === hoje());
   const mes = ctx.mes;
   const inicio = mes, fim = fimDoMes(mes);
   const recarregar = () => { conteudo.replaceChildren(); telaCofre(conteudo, ctx); };
@@ -61,7 +63,7 @@ export async function telaCofre(conteudo, ctx) {
     supabase.from('dre_contas').select('id, grupo, nome, ordem').eq('ativo', true).order('ordem'),
     supabase.from('cofre_lancamentos').select('*').eq('unidade', unidade).order('data').order('id'),
     supabase.from('cofre_sangrias').select('*').eq('unidade', unidade).order('dia'),
-    supabase.from('caixa_fechamentos').select('dia, valores').eq('unidade', unidade).eq('status', 'fechado').order('dia'),
+    supabase.rpc('cofre_caixas', { p_unidade: unidade }),
   ]);
   const erro = [contasR, lancR, confR, caixasR].find((r) => r.error)?.error;
   if (erro) {
@@ -71,7 +73,7 @@ export async function telaCofre(conteudo, ctx) {
   const contas = contasR.data, lancamentos = lancR.data, conferidas = confR.data;
   const contaPorId = new Map(contas.map((c) => [c.id, c]));
   const conferidaPorDia = new Map(conferidas.map((c) => [c.dia, c]));
-  const caixas = caixasR.data.map((c) => ({ dia: c.dia, sangria: sangriaDoCaixa(c) })).filter((c) => c.sangria > 0);
+  const caixas = (caixasR.data ?? []).map((c) => ({ dia: c.dia, sangria: centavos(c.sangria) })).filter((c) => c.sangria > 0);
   const pendentes = caixas.filter((c) => !conferidaPorDia.has(c.dia));
 
   const total = resumoCofre({ lancamentos, conferidas });
@@ -96,7 +98,7 @@ export async function telaCofre(conteudo, ctx) {
     porGrupo.size > 0 && el('ul', { class: 'qb-lista cofre-grupos' },
       [...porGrupo.entries()].sort((a, b) => b[1] - a[1]).map(([g, v]) => el('li', {}, el('span', {}, g), el('strong', {}, brl(v))))),
     el('p', { class: 'section-desc' }, 'Saldo = entradas + sangrias recebidas − gastos, desde o primeiro lançamento. '
-      + 'Para começar, lance o dinheiro que já está no cofre como "Entrada" com a descrição "Saldo inicial".'));
+      + (dono ? 'Para começar, lance o dinheiro que já está no cofre como "Entrada" com a descrição "Saldo inicial".' : '')));
 
   // ----- Sangrias a conferir -----
   const linhaPendente = (c) => {
@@ -120,10 +122,11 @@ export async function telaCofre(conteudo, ctx) {
   };
   const linhaConferida = (c) => {
     const dif = centavos(c.recebido - c.esperado);
+    const desfazer = podeApagar(c.conferido_por, c.conferido_em);
     return el('li', { class: dif ? 'cofre-dif' : '' },
       el('span', {}, `${dataBR(c.dia)} · caixa ${brl(c.esperado)} · cofre ${brl(c.recebido)}`
         + (dif ? ` · ${dif < 0 ? 'faltou' : 'sobrou'} ${brl(Math.abs(dif))}` : '') + (c.observacao ? ` · ${c.observacao}` : '')),
-      el('button', {
+      desfazer && el('button', {
         type: 'button', class: 'btn-link', 'aria-label': `Desfazer a conferência de ${dataBR(c.dia)}`,
         onclick: async () => {
           if (!confirm(`Desfazer a conferência da sangria de ${dataBR(c.dia)}?`)) return;
@@ -146,7 +149,7 @@ export async function telaCofre(conteudo, ctx) {
 
   // ----- Lançar -----
   const tipoEl = el('select', { class: 'form-input', 'aria-label': 'Tipo' },
-    el('option', { value: 'saida' }, 'Gasto (saiu do cofre)'), el('option', { value: 'entrada' }, 'Entrada (saldo inicial, aporte)'));
+    el('option', { value: 'saida' }, 'Gasto (saiu do cofre)'), dono && el('option', { value: 'entrada' }, 'Entrada (saldo inicial, aporte)'));
   const dataEl = el('input', { class: 'form-input', type: 'date', value: hoje() < fim ? hoje() : fim, max: hoje(), 'aria-label': 'Data' });
   const descEl = el('input', { class: 'form-input', type: 'text', maxLength: 200, placeholder: 'Ex.: Mercado (farinha), eletricista', 'aria-label': 'Descrição' });
   const valorEl = el('input', { class: 'form-input cx-input', type: 'text', inputMode: 'decimal', autocomplete: 'off', placeholder: '0,00', 'aria-label': 'Valor' });
@@ -154,17 +157,17 @@ export async function telaCofre(conteudo, ctx) {
   const contaEl = el('select', { class: 'form-input', 'aria-label': 'Conta do DRE' },
     el('option', { value: '' }, 'Conta do DRE'),
     grupos.map((g) => el('optgroup', { label: g }, contas.filter((c) => c.grupo === g).map((c) => el('option', { value: c.id }, c.nome)))));
-  const arqEl = el('input', { class: 'form-input', type: 'file', accept: 'application/pdf,image/*', 'aria-label': 'Comprovante' });
+  const arqEl = el('input', { class: 'form-input ex-arquivo', type: 'file', accept: 'application/pdf,image/*', capture: dono ? null : 'environment', 'aria-label': 'Comprovante' });
   const campoConta = el('label', { class: 'qb-campo' }, 'Conta do DRE', contaEl);
   tipoEl.addEventListener('change', () => { campoConta.hidden = tipoEl.value !== 'saida'; });
   const salvar = el('button', { type: 'submit', class: 'btn-primary' }, 'Salvar');
   const form = el('form', { class: 'fl-form cofre-form' },
-    el('label', { class: 'qb-campo' }, 'Tipo', tipoEl),
+    dono && el('label', { class: 'qb-campo' }, 'Tipo', tipoEl),
     el('label', { class: 'qb-campo' }, 'Data', dataEl),
     el('label', { class: 'qb-campo' }, 'Descrição', descEl),
     el('label', { class: 'qb-campo' }, 'Valor (R$)', valorEl),
     campoConta,
-    el('label', { class: 'qb-campo' }, 'Comprovante (foto ou PDF, opcional)', arqEl),
+    el('label', { class: 'qb-campo' }, dono ? 'Comprovante (foto ou PDF, opcional)' : 'Foto do comprovante (obrigatória)', arqEl),
     salvar);
   form.addEventListener('submit', async (e) => {
     e.preventDefault();
@@ -173,6 +176,7 @@ export async function telaCofre(conteudo, ctx) {
     if (!descEl.value.trim()) { descEl.focus(); return avisar('Escreva a descrição.', 'erro'); }
     if (valor === null || Number.isNaN(valor) || valor <= 0) { valorEl.focus(); return avisar('Digite o valor.', 'erro'); }
     if (tipoEl.value === 'saida' && !contaEl.value) { contaEl.focus(); return avisar('Escolha a conta do DRE.', 'erro'); }
+    if (!dono && !arqEl.files[0]) { arqEl.focus(); return avisar('Tire ou escolha a foto do comprovante.', 'erro'); }
     salvar.disabled = true;
     try {
       const comprovante = arqEl.files[0] ? await enviarComprovante(unidade, dataEl.value, arqEl.files[0]) : null;
@@ -199,7 +203,7 @@ export async function telaCofre(conteudo, ctx) {
       l.tipo === 'saida' && el('span', { class: 'cofre-conta' }, ` · ${contaPorId.get(l.conta_id)?.nome ?? '—'}`)),
     el('span', { class: 'cofre-acoes' },
       l.comprovante && el('button', { type: 'button', class: 'btn-link', onclick: () => abrirComprovante(l.comprovante) }, 'Comprovante'),
-      el('button', {
+      podeApagar(l.criado_por, l.criado_em) && el('button', {
         type: 'button', class: 'btn-link', 'aria-label': `Apagar ${l.descricao}`,
         onclick: async () => {
           if (!confirm(`Apagar "${l.descricao}" (${brl(l.valor)})?`)) return;

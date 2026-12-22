@@ -21,6 +21,7 @@ const CASOS = [
   ['Atendimento em SM', 'papel=funcionario&un=SM&setor=atendimento', ['indicadores', 'etiquetas', 'links']],
   ['Atendimento em SP, mês fechado', 'papel=funcionario&un=SP&setor=atendimento&fech=1', ['etiquetas']],
   ['Produção em SM', 'papel=funcionario&un=SM&setor=producao', ['etiquetas', 'indicadores', 'links']],
+  ['Produção com acesso ao cofre em SM', 'papel=funcionario&un=SM&setor=producao&cofre=1', ['etiquetas', 'cofre', 'indicadores', 'links']],
 ];
 const TELAS = [['computador', { width: 1280, height: 800 }], ['celular', { width: 400, height: 800 }]];
 const MIN_LETRAS = 150;
