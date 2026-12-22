@@ -56,7 +56,7 @@ export async function telaExtratos(conteudo, ctx) {
   const importacoes = impR.data ?? [];
 
   // ----- Enviar o OFX -----
-  const arq = el('input', { class: 'form-input', type: 'file', accept: '.ofx,.OFX,application/x-ofx,application/ofx', 'aria-label': 'Arquivo OFX do extrato' });
+  const arq = el('input', { class: 'form-input ex-arquivo', type: 'file', accept: '.ofx,.OFX,application/x-ofx,application/ofx', 'aria-label': 'Arquivo OFX do extrato' });
   const previa = el('div', { class: 'ex-previa' });
   arq.addEventListener('change', async () => {
     previa.replaceChildren();
