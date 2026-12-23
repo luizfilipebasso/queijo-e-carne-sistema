@@ -11,6 +11,7 @@ import { cabecalho } from './painel.js';
 import { lerValor } from './caixa.js';
 import { nomeMes } from './meses.js';
 import { somarDias } from './rotina-tarefas.js';
+import { carregarPagamentos, notaValida, blocoPagamento } from './pagamentos.js';
 
 const brl = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const centavos = (v) => Math.round(Number(v || 0) * 100) / 100;
@@ -28,18 +29,21 @@ export async function telaNotas(conteudo, ctx) {
   const mes = ctx.mes, fim = fimDoMes(mes);
   const recarregar = () => { conteudo.replaceChildren(); telaNotas(conteudo, ctx); };
 
-  const [conferirR, mesR, emailsR] = await Promise.all([
+  const [conferirR, mesR, emailsR, pag] = await Promise.all([
     supabase.from('notas_servico').select('*').eq('situacao', 'a_conferir').order('emitida_em'),
     supabase.from('notas_servico').select('*').in('situacao', ['ok', 'ignorada']).gte('emitida_em', mes).lte('emitida_em', fim).order('emitida_em'),
     supabase.from('notas_emails').select('lido_em').order('lido_em', { ascending: false }).limit(1),
+    carregarPagamentos(unidade),
   ]);
-  const erro = [conferirR, mesR, emailsR].find((r) => r.error)?.error;
+  const erro = [conferirR, mesR, emailsR, pag].find((r) => r.error)?.error;
   if (erro) {
     conteudo.append(el('section', {}, el('p', { class: 'aviso aviso-erro' }, 'Erro ao carregar as notas: ' + erro.message)));
     return;
   }
   const aConferir = conferirR.data.filter((n) => n.situacao === 'a_conferir');
   const doMes = mesR.data.filter((n) => n.situacao === 'ok' && n.unidade === unidade);
+  const pagto = new Map(doMes.filter((n) => notaValida('servico', n)).map((n) => [n.id, blocoPagamento({ tipo: 'servico', nota: n, unidade, ...pag, recarregar })]));
+  const emAberto = [...pagto.values()].reduce((s, p) => s + p.situacao.aberto, 0);
   const ignoradas = mesR.data.filter((n) => n.situacao === 'ignorada');
   const ultimaLeitura = emailsR.data[0]?.lido_em;
   const unidades = ctx.unidades.map((u) => u.codigo);
@@ -120,6 +124,7 @@ export async function telaNotas(conteudo, ctx) {
       el('div', { class: 'cofre-numeros' },
         el('div', {}, el('div', { class: 'stat-label' }, `Notas de ${nomeUn} no mês`), el('div', { class: 'stat-value' }, brl(total))),
         el('div', {}, el('div', { class: 'stat-label' }, 'Quantidade'), el('div', { class: 'stat-value' }, String(doMes.length))),
+        el('div', {}, el('div', { class: 'stat-label' }, 'Em aberto'), el('div', { class: 'stat-value' }, pag.inicioExtrato ? brl(emAberto) : '—')),
         el('div', {}, el('div', { class: 'stat-label' }, 'A conferir (todas as unidades)'), el('div', { class: 'stat-value' }, String(aConferir.length)))),
       el('p', { class: 'section-desc' }, ultimaLeitura
         ? `Lidas do Gmail uma vez por dia. Última leitura: ${new Date(ultimaLeitura).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' })}.`
@@ -134,7 +139,8 @@ export async function telaNotas(conteudo, ctx) {
       doMes.length
         ? el('ul', { class: 'qb-lista' }, doMes.map((n) => el('li', { class: 'cofre-pendente' },
           el('div', { class: 'nt-linha' }, titulo(n), el('strong', { class: 'nt-valor' }, brl(n.valor))),
-          el('span', { class: 'cofre-acoes' }, links(n), voltar(n, 'Corrigir')))))
+          pagto.has(n.id) && el('div', {}, pagto.get(n.id).etiqueta),
+          el('span', { class: 'cofre-acoes' }, links(n), voltar(n, 'Corrigir'), pagto.get(n.id)?.acoes))))
         : el('p', { class: 'rt-vazio' }, 'Nenhuma nota desta unidade neste mês.'),
       ignoradas.length > 0 && el('details', { class: 'qb-ferias' },
         el('summary', {}, `Não são da empresa (${ignoradas.length})`),

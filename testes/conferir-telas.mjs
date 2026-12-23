@@ -36,7 +36,9 @@ try {
   }
   navegador = await chromium.launch();
   for (const [tela, viewport] of TELAS) {
-    for (const [nome, parametros, abasEsperadas] of CASOS) {
+    // Três casos por vez, cada um na sua página (22/12/2026: um por vez demorava demais).
+    const fila = [...CASOS];
+    const conferirCaso = async ([nome, parametros, abasEsperadas]) => {
       const pagina = await navegador.newPage({ viewport });
       const caso = `${nome} (${tela})`;
       try {
@@ -55,7 +57,8 @@ try {
         falhas.push(`${caso}: ${e.message}`);
       }
       await pagina.close();
-    }
+    };
+    await Promise.all([1, 2, 3].map(async () => { while (fila.length) await conferirCaso(fila.shift()); }));
     // Escala dos motoboys (página pública site/escala.html; dono, 29/11/2026). O banco é bloqueado no teste:
     // a página só precisa abrir sem erro de código, mostrar o formulário e o calendário e caber na tela.
     const caso = `escala dos motoboys (${tela})`;

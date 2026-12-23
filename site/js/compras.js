@@ -1,12 +1,13 @@
 // Financeiro › Notas de compra (dono; 21/12/2026; financeiro, passo 4): notas fiscais de produto (NF-e) emitidas contra o CNPJ
 // da unidade, buscadas na Sefaz pelo programa do notebook do dono (scripts/notas-sefaz.ps1), com o certificado A1 instalado lá.
 // A Sefaz manda primeiro o resumo (fornecedor, valor, data); depois da "ciência da operação", que o programa registra sozinho,
-// chega o arquivo completo com os itens e as duplicatas (vencimentos). Só leitura por enquanto; a ligação com os pagamentos
-// (conciliação) vem depois dos extratos do banco.
+// chega o arquivo completo com os itens e as duplicatas (vencimentos). Cada nota mostra se já foi paga: a ligação
+// com os pagamentos do banco é feita na parte Conciliação; "Paga de outro jeito" marca as que não passaram pelo banco.
 import { supabase } from './supabase.js';
 import { el } from './util.js';
 import { cabecalho } from './painel.js';
 import { nomeMes } from './meses.js';
+import { carregarPagamentos, notaValida, blocoPagamento } from './pagamentos.js';
 
 const brl = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const num = (v) => Number(v || 0).toLocaleString('pt-BR', { maximumFractionDigits: 3 });
@@ -19,10 +20,12 @@ export async function telaCompras(conteudo, ctx) {
   const unidade = ctx.unidade.codigo;
   const nomeUn = ctx.unidade.nome ?? unidade;
   const mes = ctx.mes;
-  const [notasR, consultaR] = await Promise.all([
+  const recarregar = () => { conteudo.replaceChildren(); telaCompras(conteudo, ctx); };
+  const [notasR, consultaR, pag] = await Promise.all([
     supabase.from('notas_compra').select(COLUNAS).eq('unidade', unidade)
       .gte('emitida_em', `${mes}T00:00:00-03:00`).lt('emitida_em', `${proximoMes(mes)}T00:00:00-03:00`).order('emitida_em'),
     supabase.from('sefaz_consultas').select('*').eq('unidade', unidade),
+    carregarPagamentos(unidade),
   ]);
   const erro = [notasR, consultaR].find((r) => r.error)?.error;
   if (erro) {
@@ -34,6 +37,8 @@ export async function telaCompras(conteudo, ctx) {
   // Compras de verdade: autorizadas e emitidas como saída pelo fornecedor (tpNF 1). As de entrada (tpNF 0) costumam ser devolução.
   const compras = notas.filter((n) => n.situacao === 'autorizada' && n.tipo_nf !== '0');
   const total = compras.reduce((s, n) => s + Number(n.valor || 0), 0);
+  const pagto = new Map(compras.filter((n) => notaValida('compra', n)).map((n) => [n.chave, blocoPagamento({ tipo: 'compra', nota: n, unidade, ...pag, recarregar })]));
+  const emAberto = [...pagto.values()].reduce((s, p) => s + p.situacao.aberto, 0);
   const semItens = compras.filter((n) => !n.completa).length;
 
   const situacaoConsulta = !consulta
@@ -78,9 +83,10 @@ export async function telaCompras(conteudo, ctx) {
       el('summary', { class: 'nt-linha' },
         el('div', {},
           el('strong', {}, n.emitente || 'Fornecedor não identificado'), ` · ${n.numero ? `nº ${n.numero} · ` : ''}${dataBR(n.emitida_em)}`,
-          etiqueta(n) && el('div', { class: 'cofre-conta' }, etiqueta(n))),
+          etiqueta(n) && el('div', { class: 'cofre-conta' }, etiqueta(n)),
+          pagto.has(n.chave) && el('div', {}, pagto.get(n.chave).etiqueta)),
         el('strong', { class: 'nt-valor' }, brl(n.valor))),
-      detalhe(n)));
+      detalhe(n), pagto.get(n.chave)?.acoes));
 
   conteudo.append(el('div', { class: 'cofre' },
     el('section', { class: 'cofre-saldo' },
@@ -88,6 +94,7 @@ export async function telaCompras(conteudo, ctx) {
       el('div', { class: 'cofre-numeros' },
         el('div', {}, el('div', { class: 'stat-label' }, `Compras de ${nomeUn} no mês`), el('div', { class: 'stat-value' }, brl(total))),
         el('div', {}, el('div', { class: 'stat-label' }, 'Notas'), el('div', { class: 'stat-value' }, String(compras.length))),
+        el('div', {}, el('div', { class: 'stat-label' }, 'Em aberto'), el('div', { class: 'stat-value' }, pag.inicioExtrato ? brl(emAberto) : '—')),
         el('div', {}, el('div', { class: 'stat-label' }, 'Esperando os itens'), el('div', { class: 'stat-value' }, String(semItens)))),
       el('p', { class: 'section-desc' }, situacaoConsulta),
       consulta?.erro && el('p', { class: 'aviso aviso-erro' },
@@ -98,7 +105,7 @@ export async function telaCompras(conteudo, ctx) {
         el('span', {}, `${f.nome} (${f.qtd})`), el('strong', { class: 'nt-valor' }, brl(f.total)))))),
     el('section', { class: 'qb' },
       el('h3', { class: 'section-title' }, `Notas de ${nomeMes(mes).toLowerCase()} · ${nomeUn} (${notas.length})`),
-      el('p', { class: 'section-desc' }, 'Toque numa nota para ver os itens e os vencimentos.'),
+      el('p', { class: 'section-desc' }, 'Toque numa nota para ver os itens, os vencimentos e marcar se foi paga de outro jeito.'),
       notas.length ? el('ul', { class: 'qb-lista' }, notas.map(linha)) : el('p', { class: 'rt-vazio' }, 'Nenhuma nota de compra desta unidade neste mês.')),
   ));
 }

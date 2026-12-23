@@ -101,7 +101,12 @@ const T = {
   extrato_lancamentos: [
     { id: 1, conta_id: 1, unidade: UN, fitid: 'a', data: MES, valor: -989.87, tipo: 'DEBIT', descricao: 'PIX ENVIADO FORNECEDOR TESTE', chave: 'PIX ENVIADO FORNECEDOR TESTE', situacao: 'pendente', dre_conta_id: null, motivo: null, observacao: null },
     { id: 2, conta_id: 1, unidade: UN, fitid: 'b', data: MES, valor: 500, tipo: 'CREDIT', descricao: 'REPASSE TESTE', chave: 'REPASSE TESTE', situacao: 'pendente', dre_conta_id: null, motivo: null, observacao: null },
-    { id: 3, conta_id: 1, unidade: UN, fitid: 'c', data: MES, valor: -80, tipo: 'DEBIT', descricao: 'GAS TESTE', chave: 'GAS TESTE', situacao: 'sem_nota', dre_conta_id: 2, motivo: null, observacao: 'Botijão' }],
+    { id: 3, conta_id: 1, unidade: UN, fitid: 'c', data: MES, valor: -80, tipo: 'DEBIT', descricao: 'GAS TESTE', chave: 'GAS TESTE', situacao: 'sem_nota', dre_conta_id: 2, motivo: null, observacao: 'Botijão' },
+    { id: 4, conta_id: 1, unidade: UN, fitid: 'd', data: MES, valor: -199.9, tipo: 'DEBIT', descricao: 'SISTEMA TESTE', chave: 'SISTEMA TESTE', situacao: 'nota', dre_conta_id: 2, motivo: null, observacao: null },
+    { id: 5, conta_id: 1, unidade: UN, fitid: 'e', data: MES, valor: -37.4, tipo: 'DEBIT', descricao: 'TARIFA TESTE PACOTE DE SERVICOS COM DESCRICAO COMPRIDA', chave: 'TARIFA TESTE PACOTE DE SERVICOS COM DESCRICAO COMPRIDA', situacao: 'pendente', dre_conta_id: null, motivo: null, observacao: null }],
+  // Conciliação: a linha 'd' já está ligada à nota de serviço; a 'a' casa com a nota do Fornecedor Teste (mesmo valor e nome).
+  nota_pagamentos: [{ id: 1, unidade: UN, lancamento_id: 4, nota_compra: null, nota_servico: 2, parcela: '', valor: 199.9, forma: null, pago_em: MES }],
+  fornecedor_regras: [{ unidade: UN, cnpj: '22333444000155', chave: 'SISTEMA TESTE', dre_conta_id: 2, atualizada_em: '2026-12-22T10:00:00Z' }],
   extrato_regras: [{ unidade: UN, chave: 'PIX ENVIADO FORNECEDOR TESTE', situacao: 'sem_nota', dre_conta_id: 1, motivo: null }],
   dre_valores: [{ unidade: UN, mes: MES.slice(0, 8) + '01', conta_id: 5, valor: 1500, observacao: 'Guia de teste' }],
   cofre_lancamentos: [{ id: 1, unidade: UN, data: MES, tipo: 'entrada', descricao: 'Saldo inicial', valor: 1000, conta_id: null, comprovante: null }, { id: 2, unidade: UN, data: MES, tipo: 'saida', descricao: 'Mercado de teste', valor: 80.5, conta_id: 1, comprovante: 'SM/cofre/x.jpg' }],

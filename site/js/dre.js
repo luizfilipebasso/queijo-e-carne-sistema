@@ -4,7 +4,8 @@
 // - Frees (dinheiro e Pix), entregadores e vales: caixas fechados do mês (dre_contas.fonte diz a linha).
 // - Gastos do cofre: pela conta do DRE escolhida no lançamento.
 // - Valor digitado pelo dono no mês (dre_valores), para o que ainda não tem fonte (impostos, salários...).
-// As contas bancárias entram depois, com os extratos OFX.
+// - Contas do banco: linhas do extrato confirmadas na Conciliação (com nota ou sem nota), pelo dia do pagamento (22/12/2026).
+//   Estorno (entrada) diminui a conta.
 // Meses antigos (dono, 20/12/2026): o seletor "Meses da planilha antiga" mostra o DRE de um mês de antes do sistema,
 // lido de dre_historico (planilha "DRE Queijo e Carne", linha por linha, sem divisão de lucro e fundo de reserva).
 // A coluna de comparação com o ano anterior saiu a pedido do dono no mesmo dia.
@@ -14,6 +15,7 @@ import { cabecalho } from './painel.js';
 import { lerValor, totaisDoMes } from './caixa.js';
 import { nomeMes } from './meses.js';
 import { somarDias } from './rotina-tarefas.js';
+import { buscarTudo } from './pagamentos.js';
 
 const brl = (v) => (v < 0 ? '−' : '') + 'R$ ' + Math.abs(Number(v || 0)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const centavos = (v) => Math.round(Number(v || 0) * 100) / 100;
@@ -42,13 +44,14 @@ export function valoresDoCaixa(fechados) {
 }
 
 // Monta as linhas do DRE (função pura, usada no teste).
-export function montarDre({ contas, fat, caixa, cofre, digitados }) {
+export function montarDre({ contas, fat, caixa, cofre, digitados, banco = [] }) {
   const fontes = { saipos_descontos: Number(fat.desconto || 0), ...caixa };
-  const porConta = new Map(contas.map((c) => [c.id, { conta: c, auto: 0, cofre: 0, digitado: null }]));
+  const porConta = new Map(contas.map((c) => [c.id, { conta: c, auto: 0, cofre: 0, banco: 0, digitado: null }]));
   for (const c of contas) if (c.fonte) porConta.get(c.id).auto = centavos(fontes[c.fonte] ?? 0);
   for (const l of cofre) { const x = porConta.get(l.conta_id); if (x) x.cofre = centavos(x.cofre + Number(l.valor)); }
+  for (const l of banco) { const x = porConta.get(l.dre_conta_id); if (x) x.banco = centavos(x.banco - Number(l.valor)); }
   for (const d of digitados) { const x = porConta.get(d.conta_id); if (x) x.digitado = d; }
-  for (const x of porConta.values()) x.total = centavos(x.auto + x.cofre + Number(x.digitado?.valor ?? 0));
+  for (const x of porConta.values()) x.total = centavos(x.auto + x.cofre + x.banco + Number(x.digitado?.valor ?? 0));
   const faturamento = centavos(Number(fat.itens || 0) + Number(fat.entrega || 0) + Number(fat.acrescimo || 0));
   const grupos = new Map();
   for (const x of porConta.values()) {
@@ -118,7 +121,7 @@ export async function telaDre(conteudo, ctx) {
   const unidade = ctx.unidade.codigo;
   const mes = ctx.mes, fim = fimDoMes(mes);
   const recarregar = () => { conteudo.replaceChildren(); telaDre(conteudo, ctx); };
-  const [contasR, fatR, caixasR, cofreR, digR, mesesR] = await Promise.all([
+  const [contasR, fatR, caixasR, cofreR, digR, mesesR, bancoR] = await Promise.all([
     supabase.from('dre_contas').select('id, grupo, nome, ordem, fonte').eq('ativo', true).order('ordem'),
     supabase.rpc('dre_faturamento', { p_unidade: unidade, p_mes: mes }),
     supabase.from('caixa_fechamentos').select('dia, valores').eq('unidade', unidade).eq('status', 'fechado').gte('dia', mes).lte('dia', fim),
@@ -126,20 +129,21 @@ export async function telaDre(conteudo, ctx) {
     supabase.from('dre_valores').select('*').eq('unidade', unidade).eq('mes', mes),
     // Meses da planilha antiga: as linhas de faturamento bastam para saber quais meses existem.
     supabase.from('dre_historico').select('mes').eq('unidade', unidade).eq('grupo', 'Faturamento'),
+    buscarTudo(() => supabase.from('extrato_lancamentos').select('situacao, dre_conta_id, valor').eq('unidade', unidade).gte('data', mes).lte('data', fim).order('id')),
   ]);
-  const erro = [contasR, fatR, caixasR, cofreR, digR, mesesR].find((r) => r.error)?.error;
+  const erro = [contasR, fatR, caixasR, cofreR, digR, mesesR, bancoR].find((r) => r.error)?.error;
   if (erro) {
     conteudo.append(el('section', {}, el('p', { class: 'aviso aviso-erro' }, 'Erro ao carregar o DRE: ' + erro.message)));
     return;
   }
   const fat = fatR.data ?? {};
-  const dre = montarDre({ contas: contasR.data, fat, caixa: valoresDoCaixa(caixasR.data), cofre: cofreR.data, digitados: digR.data });
+  const dre = montarDre({ contas: contasR.data, fat, caixa: valoresDoCaixa(caixasR.data), cofre: cofreR.data, digitados: digR.data, banco: bancoR.data.filter((l) => l.situacao === 'sem_nota' || l.situacao === 'nota') });
   const base = dre.faturamento;
 
   // Linha de uma conta: valor, de onde veio e "Digitar" para o valor do mês.
   const ORIGEM = { saipos_descontos: 'Saipos', caixa_frees_pix: 'caixa', caixa_frees_dinheiro: 'caixa', caixa_entregadores: 'caixa', caixa_vales: 'caixa' };
   const linhaConta = (x) => {
-    const origens = [x.auto && ORIGEM[x.conta.fonte], x.cofre && 'cofre', x.digitado && 'digitado'].filter(Boolean);
+    const origens = [x.auto && ORIGEM[x.conta.fonte], x.cofre && 'cofre', x.banco && 'banco', x.digitado && 'digitado'].filter(Boolean);
     const editar = el('button', { type: 'button', class: 'btn-link dre-digitar', 'aria-label': `Digitar o valor de ${x.conta.nome}` }, x.digitado ? 'Alterar' : 'Digitar');
     const linha = el('div', { class: 'dre-linha' + (x.total ? '' : ' dre-vazia') },
       el('span', { class: 'dre-nome' }, x.conta.nome, origens.length > 0 && el('span', { class: 'dre-origem' }, origens.join(' + '))),
@@ -153,7 +157,7 @@ export async function telaDre(conteudo, ctx) {
       const obs = el('input', { class: 'form-input', type: 'text', maxLength: 300, placeholder: 'Observação (opcional)', value: x.digitado?.observacao ?? '', 'aria-label': 'Observação' });
       const salvar = el('button', { type: 'submit', class: 'btn-primary' }, 'Salvar');
       const form = el('form', { class: 'dre-form' },
-        (x.auto || x.cofre) ? el('p', { class: 'section-desc' }, `Já tem ${brl(x.auto + x.cofre)} automático; o valor digitado é somado.`) : null,
+        (x.auto || x.cofre || x.banco) ? el('p', { class: 'section-desc' }, `Já tem ${brl(x.auto + x.cofre + x.banco)} automático; o valor digitado é somado.`) : null,
         valor, obs, salvar,
         x.digitado && el('button', {
           type: 'button', class: 'btn-link', onclick: async () => {
@@ -192,12 +196,16 @@ export async function telaDre(conteudo, ctx) {
       b.linhas.map(linhaConta)),
     b.subtotal && linhaTotal(`(=) ${b.subtotal.nome}`, b.subtotal.valor, 'dre-subtotal' + (b.subtotal.valor < 0 ? ' dre-negativo' : ''))));
 
+  const pendentes = bancoR.data.filter((l) => l.situacao === 'pendente').length;
+  const repetidas = dre.blocos.flatMap((b) => b.linhas).filter((x) => x.banco && x.digitado).map((x) => x.conta.nome);
   const avisos = [
     Number(fat.sem_detalhe) > 0 && `${fat.sem_detalhe} pedidos do mês ainda estão sendo recarregados da Saipos com o detalhe do faturamento; até lá, eles contam inteiros em "Produtos".`,
-    'As contas bancárias ainda não entram: vêm com os extratos OFX. Até lá, digite o valor do mês nas linhas que faltam (impostos, salários, aluguel...).',
+    !bancoR.data.length && 'Nenhum extrato do banco neste mês. Envie o OFX em Extratos ou digite o valor nas linhas que faltam (impostos, salários, aluguel...).',
+    pendentes > 0 && `${pendentes} ${pendentes === 1 ? 'linha do extrato ainda está pendente' : 'linhas do extrato ainda estão pendentes'} na Conciliação e não ${pendentes === 1 ? 'entrou' : 'entraram'} aqui.`,
+    repetidas.length > 0 && `Confira se não está contado duas vezes (banco e valor digitado): ${repetidas.join(', ')}.`,
   ].filter(Boolean);
   const atual = el('div', {},
-    el('p', { class: 'section-desc' }, `${Number(fat.pedidos || 0).toLocaleString('pt-BR')} pedidos, sem cancelados. Origem de cada valor: Saipos, caixa (caixas fechados), cofre ou digitado por você.`),
+    el('p', { class: 'section-desc' }, `${Number(fat.pedidos || 0).toLocaleString('pt-BR')} pedidos, sem cancelados. Origem de cada valor: Saipos, caixa (caixas fechados), cofre, banco (extrato conciliado) ou digitado por você.`),
     avisos.map((t) => el('p', { class: 'aviso' }, t)),
     el('div', { class: 'dre-tabela' }, faturamento, blocos));
 
