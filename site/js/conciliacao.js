@@ -3,11 +3,13 @@
 // - "sem nota": pagamento sem nota fiscal, com a conta do DRE (acontece bastante);
 // - "não entra no DRE": transferência, recebimento de vendas, já lançado pelo caixa...
 // O sistema sugere (pagamentos.js): a nota de mesmo valor e fornecedor, ou o que foi escolhido antes para o mesmo favorecido.
-// As escolhas entram no DRE pelo dia do pagamento (dre.js). Montada sem extratos reais: conferir com os primeiros OFX.
+// Quando entra: no DRE a nota conta pela data dela e o pagamento sem nota pelo mês de referência; no DFC, tudo pelo dia do pagamento. Montada sem extratos reais: conferir com os primeiros OFX.
 import { supabase } from './supabase.js';
 import { el, avisar } from './util.js';
 import { cabecalho } from './painel.js';
 import { nomeMes } from './meses.js';
+import { MOTIVOS, EMPRESTIMO } from './lancamentos-dre.js';
+import { lerValor } from './caixa.js';
 import { buscarTudo, carregarPagamentos, notaValida, parcelasDaNota, sugerirNotas, fornecedorBate, distribuir, dataBR } from './pagamentos.js';
 
 const brl = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
@@ -18,14 +20,6 @@ const maisMeses = (mes01, n) => { const [a, m] = mes01.split('-').map(Number); r
 const fimDoMes = (mes01) => { const [a, m] = mes01.split('-').map(Number); return new Date(Date.UTC(a, m, 0)).toISOString().slice(0, 10); };
 const semAcento = (t) => String(t ?? '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase();
 const POR_VEZ = 50;
-export const MOTIVOS = [
-  'Transferência entre contas próprias',
-  'Recebimento de vendas (cartão, Pix, plataformas)',
-  'Já lançado pelo caixa (frees, entregadores)',
-  'Fatura do cartão (itens no extrato do cartão)',
-  'Aplicação ou resgate',
-  'Outro',
-];
 let filtro = 'pendentes';
 let limite = POR_VEZ;
 
@@ -53,9 +47,9 @@ async function desenhar(caixa, ctx) {
     supabase.from('extrato_contas').select('id, nome').eq('unidade', unidade),
     buscarTudo(() => supabase.from('extrato_lancamentos').select('*').eq('unidade', unidade).gte('data', mes).lte('data', fim).order('data').order('id')),
     buscarTudo(() => supabase.from('extrato_regras').select('*').eq('unidade', unidade).order('chave')),
-    buscarTudo(() => supabase.from('notas_compra').select('chave, cnpj_emitente, emitente, numero, emitida_em, valor, tipo_nf, situacao, duplicatas')
+    buscarTudo(() => supabase.from('notas_compra').select('chave, cnpj_emitente, emitente, numero, emitida_em, valor, tipo_nf, situacao, duplicatas, dre_conta_id, dre_fora')
       .eq('unidade', unidade).gte('emitida_em', `${de}T00:00:00-03:00`).lt('emitida_em', `${ate}T00:00:00-03:00`).order('emitida_em').order('chave')),
-    buscarTudo(() => supabase.from('notas_servico').select('id, cnpj_prestador, prestador, numero, emitida_em, valor, situacao')
+    buscarTudo(() => supabase.from('notas_servico').select('id, cnpj_prestador, prestador, numero, emitida_em, valor, situacao, dre_conta_id, dre_fora')
       .eq('unidade', unidade).eq('situacao', 'ok').gte('emitida_em', de).lt('emitida_em', ate).order('emitida_em').order('id')),
     buscarTudo(() => supabase.from('fornecedor_regras').select('*').eq('unidade', unidade).order('cnpj').order('chave')),
     carregarPagamentos(unidade),
@@ -86,14 +80,18 @@ async function desenhar(caixa, ctx) {
     const r = cnpj && fornR.data.filter((x) => x.cnpj === cnpj).sort((a, b) => b.atualizada_em.localeCompare(a.atualizada_em))[0];
     return r && dre.some((c) => c.id === r.dre_conta_id) ? r.dre_conta_id : null;
   };
+  // A conta é a da nota; se ela ainda não tem, a do fornecedor. Só precisa escolher quando falta em alguma nota.
+  const contaDosItens = (itens) => itens.find((i) => !i.fora && !i.conta) ? itens.map((i) => i.conta ?? contaDoFornecedor(i.cnpj)).find(Boolean) ?? null : null;
+  const faltaConta = (itens) => itens.some((i) => !i.fora && !i.conta);
+  const nomeContas = (itens) => [...new Set(itens.map((i) => (i.fora ? 'não entra no DRE' : drePorId.get(i.conta)?.nome ?? '—')))].join(', ');
   // Ordem das sugestões: nota com valor e fornecedor iguais; depois o histórico do favorecido; por último, só o valor igual.
   const sugestao = (l) => {
     const nota = sugeridas.get(l.id), hist = l.chave ? regras.get(l.chave) : null;
-    if (nota?.forte || (nota && !hist)) return { tipo: 'nota', ...nota, conta: contaDoFornecedor(nota.itens[0].cnpj) };
+    if (nota?.forte || (nota && !hist)) return { tipo: 'nota', ...nota, conta: contaDosItens(nota.itens) };
     return hist ? { tipo: 'historico', regra: hist } : null;
   };
   const sugestoes = new Map(pendentes.map((l) => [l.id, sugestao(l)]));
-  const prontas = pendentes.filter((l) => { const s = sugestoes.get(l.id); return s && (s.tipo === 'historico' || (s.forte && s.conta)); });
+  const prontas = pendentes.filter((l) => { const s = sugestoes.get(l.id); return s && (s.tipo === 'historico' ? s.regra.motivo !== EMPRESTIMO : s.forte && (s.conta || !faltaConta(s.itens))); });
 
   const opcoesDre = (prefixo, rotulo) => [...new Set(dre.map((c) => c.grupo))].map((g) => el('optgroup', { label: rotulo + g },
     dre.filter((c) => c.grupo === g).map((c) => el('option', { value: `${prefixo}${c.id}` }, c.nome))));
@@ -104,25 +102,25 @@ async function desenhar(caixa, ctx) {
   };
 
   // ----- Gravar -----
-  const salvarEscolha = async (l, escolha, obs) => {
+  const salvarEscolha = async (l, escolha, obs, mesesAntes = 0, juros = null) => {
     const dados = escolha.startsWith('c:')
       ? { situacao: 'sem_nota', dre_conta_id: Number(escolha.slice(2)), motivo: null }
       : { situacao: 'ignorar', dre_conta_id: null, motivo: escolha.slice(2) };
-    const { error } = await supabase.from('extrato_lancamentos').update({ ...dados, observacao: obs || null }).eq('id', l.id);
+    const { error } = await supabase.from('extrato_lancamentos').update({ ...dados, observacao: obs || null, competencia: dados.situacao === 'sem_nota' ? maisMeses(l.data, -mesesAntes) : null, juros }).eq('id', l.id);
     if (error) throw new Error(error.message);
     if (l.chave) {
-      const r = await supabase.from('extrato_regras').upsert({ unidade, chave: l.chave, ...dados, atualizada_em: new Date().toISOString() });
+      const r = await supabase.from('extrato_regras').upsert({ unidade, chave: l.chave, ...dados, meses_antes: dados.situacao === 'sem_nota' ? mesesAntes : 0, atualizada_em: new Date().toISOString() });
       if (r.error) throw new Error(r.error.message);
     }
   };
   const ligar = async (l, itens, conta, parcial = false, obs = null) => {
     const { error } = await supabase.rpc('conciliar', {
-      p_lancamento: l.id, p_conta_dre: Number(conta), p_itens: distribuir(itens, -l.valor, parcial), p_observacao: obs,
+      p_lancamento: l.id, p_conta_dre: conta ? Number(conta) : null, p_itens: distribuir(itens, -l.valor, parcial), p_observacao: obs,
     });
     if (error) throw new Error(error.message);
   };
   const valorRegra = (r) => (r.situacao === 'sem_nota' ? `c:${r.dre_conta_id}` : `m:${r.motivo}`);
-  const rotuloRegra = (r) => (r.situacao === 'sem_nota' ? `Sem nota · ${drePorId.get(r.dre_conta_id)?.nome ?? '—'}` : `Não entra no DRE · ${r.motivo}`);
+  const rotuloRegra = (r) => (r.situacao === 'sem_nota' ? `Sem nota · ${drePorId.get(r.dre_conta_id)?.nome ?? '—'}${r.meses_antes ? ` · ${r.meses_antes < 0 ? 'mês seguinte' : r.meses_antes === 1 ? 'mês anterior' : `${r.meses_antes} meses antes`}` : ''}` : `Não entra no DRE · ${r.motivo}`);
   const tentar = async (botao, acao) => {
     botao.disabled = true;
     try { await acao(); await recarregar(); } catch (e) { botao.disabled = false; avisar('Não foi possível salvar: ' + e.message, 'erro'); }
@@ -147,7 +145,10 @@ async function desenhar(caixa, ctx) {
       diferenca.hidden = !(marcadas.size && dif < 0);
       resumo.textContent = !marcadas.size ? `Marque uma ou mais notas para somar ${brl(alvo)}.`
         : `Notas marcadas: ${brl(soma)} · pagamento: ${brl(alvo)}` + (dif === 0 ? ' · bate certinho.' : dif > 0 ? ` · pagou ${brl(dif)} a mais (juros ou multa).` : ` · faltam ${brl(-dif)}.`);
-      if (marcadas.size && !conta.value) { const c = contaDoFornecedor([...marcadas][0].cnpj); if (c) conta.value = String(c); }
+      const itens = [...marcadas];
+      conta.hidden = itens.length > 0 && !faltaConta(itens);
+      if (itens.length && conta.hidden) resumo.textContent += ` Conta do DRE: ${nomeContas(itens)}.`;
+      if (itens.length && !conta.value) { const c = contaDosItens(itens); if (c) conta.value = String(c); }
     };
     const listar = () => {
       const t = semAcento(busca.value.trim());
@@ -162,10 +163,10 @@ async function desenhar(caixa, ctx) {
     busca.addEventListener('input', listar);
     botao.addEventListener('click', () => {
       if (!marcadas.size) return avisar('Marque pelo menos uma nota.', 'erro');
-      if (!conta.value) { conta.focus(); return avisar('Escolha a conta do DRE.', 'erro'); }
+      if (!conta.hidden && !conta.value) { conta.focus(); return avisar('Escolha a conta do DRE.', 'erro'); }
       const parcial = !diferenca.hidden && diferenca.value === 'parcial';
       if (parcial && distribuir([...marcadas], alvo, true).length < marcadas.size) return avisar('O pagamento não chega em todas as notas marcadas. Desmarque alguma.', 'erro');
-      tentar(botao, () => ligar(l, [...marcadas], conta.value, parcial));
+      tentar(botao, () => ligar(l, [...marcadas], conta.hidden ? null : conta.value, parcial));
     });
     listar(); atualizar();
     return el('div', { class: 'cc-painel' }, busca, lista, resumo, diferenca, el('div', { class: 'cofre-acoes' }, conta, botao));
@@ -181,10 +182,19 @@ async function desenhar(caixa, ctx) {
         ...(l.valor > 0 ? [fora, ...opcoesDre('c:', 'Sem nota fiscal · ')] : [...opcoesDre('c:', 'Sem nota fiscal · '), fora]));
       if (sug?.tipo === 'historico') sel.value = valorRegra(sug.regra);
       const obs = el('input', { class: 'form-input', type: 'text', maxLength: 300, placeholder: 'Observação (opcional)', 'aria-label': 'Observação' });
+      // Mês de referência (DRE) para pagamento sem nota; juros para parcela de empréstimo.
+      const ref = el('select', { class: 'form-input', 'aria-label': 'Mês de referência no DRE' },
+        [0, 1, 2, 3, -1].map((n) => el('option', { value: String(n) }, `Gasto de ${nomeMes(maisMeses(l.data, -n)).toLowerCase()}${n === 0 ? ' (mês do pagamento)' : ''}`)));
+      ref.value = String(sug?.tipo === 'historico' ? sug.regra.meses_antes ?? 0 : 0);
+      const juros = el('input', { class: 'form-input', type: 'text', inputMode: 'decimal', autocomplete: 'off', placeholder: 'Juros desta parcela (vão para o DRE; opcional)', 'aria-label': 'Juros desta parcela' });
+      const ajustar = () => { ref.hidden = !sel.value.startsWith('c:'); juros.hidden = !(sel.value === `m:${EMPRESTIMO}` && l.valor < 0); };
+      sel.addEventListener('change', ajustar); ajustar();
       const botao = el('button', { type: 'button', class: 'btn-primary' }, 'Salvar');
       botao.addEventListener('click', () => {
         if (!sel.value) { sel.focus(); return avisar('Escolha o que é este pagamento.', 'erro'); }
-        tentar(botao, () => salvarEscolha(l, sel.value, obs.value.trim()));
+        const j = juros.hidden || !juros.value.trim() ? null : lerValor(juros.value);
+        if (j !== null && (Number.isNaN(j) || j < 0 || j > -l.valor)) { juros.focus(); return avisar('Confira o valor dos juros.', 'erro'); }
+        tentar(botao, () => salvarEscolha(l, sel.value, obs.value.trim(), ref.hidden ? 0 : Number(ref.value), j));
       });
       const painel = el('div', {});
       const abrir = l.valor < 0 && el('button', {
@@ -196,19 +206,21 @@ async function desenhar(caixa, ctx) {
       }, 'Ligar a uma nota');
       corpo.replaceChildren(...[
         sug?.tipo === 'historico' && el('div', { class: 'cofre-conta' }, `Sugestão pelo histórico: ${rotuloRegra(sug.regra)}`),
-        el('div', { class: 'cofre-acoes' }, sel, botao, abrir), obs, painel].filter(Boolean));
+        el('div', { class: 'cofre-acoes' }, sel, ref, juros, botao, abrir), obs, painel].filter(Boolean));
     };
     if (sug?.tipo === 'nota') {
       const conta = contaEl(sug.conta);
+      conta.hidden = !faltaConta(sug.itens);
       const botao = el('button', { type: 'button', class: 'btn-primary' }, 'Confirmar');
       botao.addEventListener('click', () => {
-        if (!conta.value) { conta.focus(); return avisar('Escolha a conta do DRE deste fornecedor (só na primeira vez).', 'erro'); }
-        tentar(botao, () => ligar(l, sug.itens, conta.value));
+        if (!conta.hidden && !conta.value) { conta.focus(); return avisar('Escolha a conta do DRE deste fornecedor (só na primeira vez).', 'erro'); }
+        tentar(botao, () => ligar(l, sug.itens, conta.hidden ? null : conta.value));
       });
       corpo.append(
         el('div', { class: 'cc-sugestao' },
           el('div', { class: 'cofre-conta' }, sug.forte ? 'Parece ser o pagamento de:' : 'Mesmo valor e data próxima; confira se é este fornecedor:'),
-          sug.itens.map((i) => el('div', { class: 'nt-linha' }, el('div', {}, el('strong', {}, nomeItem(i)), el('span', { class: 'cofre-conta' }, ` · ${venceItem(i)}`)), el('span', { class: 'nt-valor' }, brl(i.aberto))))),
+          sug.itens.map((i) => el('div', { class: 'nt-linha' }, el('div', {}, el('strong', {}, nomeItem(i)), el('span', { class: 'cofre-conta' }, ` · ${venceItem(i)}`)), el('span', { class: 'nt-valor' }, brl(i.aberto)))),
+          conta.hidden && el('div', { class: 'cofre-conta' }, `Conta do DRE: ${nomeContas(sug.itens)}`)),
         el('div', { class: 'cofre-acoes' }, conta, botao, el('button', { type: 'button', class: 'btn-link', onclick: formulario }, 'Não é isso')));
     } else formulario();
     return el('li', { class: 'cofre-pendente ex-linha' },
@@ -226,8 +238,8 @@ async function desenhar(caixa, ctx) {
   const linhaFeita = (l) => el('li', { class: 'cofre-item' },
     el('span', { class: 'cofre-item-txt' },
       el('strong', {}, `${dataCurta(l.data)} · ${l.valor < 0 ? '−' : '+'} ${brl(Math.abs(l.valor))}`), ` · ${l.descricao || '(sem descrição)'}`,
-      el('span', { class: 'cofre-conta' }, ' · ' + (l.situacao === 'sem_nota' ? `Sem nota · ${drePorId.get(l.dre_conta_id)?.nome ?? '—'}`
-        : l.situacao === 'ignorar' ? `Não entra no DRE · ${l.motivo}` : `Nota: ${notasDaLinha(l)} · ${drePorId.get(l.dre_conta_id)?.nome ?? '—'}`) + (l.observacao ? ` · ${l.observacao}` : ''))),
+      el('span', { class: 'cofre-conta' }, ' · ' + (l.situacao === 'sem_nota' ? `Sem nota · ${drePorId.get(l.dre_conta_id)?.nome ?? '—'}${l.competencia && l.competencia !== mes ? ` · gasto de ${nomeMes(l.competencia).toLowerCase()}` : ''}`
+        : l.situacao === 'ignorar' ? `${Number(l.juros) > 0 ? `Só os juros (${brl(l.juros)}) entram no DRE` : 'Não entra no DRE'} · ${l.motivo}` : `Nota: ${notasDaLinha(l)}`) + (l.observacao ? ` · ${l.observacao}` : ''))),
     el('span', { class: 'cofre-acoes' }, el('button', {
       type: 'button', class: 'btn-link', 'aria-label': `Desfazer a escolha de ${l.descricao}`,
       onclick: (e) => tentar(e.target, async () => {
@@ -245,7 +257,7 @@ async function desenhar(caixa, ctx) {
       try {
         for (const l of prontas) {
           const s = sugestoes.get(l.id);
-          if (s.tipo === 'nota') await ligar(l, s.itens, s.conta); else await salvarEscolha(l, valorRegra(s.regra), l.observacao);
+          if (s.tipo === 'nota') await ligar(l, s.itens, s.conta); else await salvarEscolha(l, valorRegra(s.regra), l.observacao, s.regra.meses_antes ?? 0);
           feitas++;
         }
         avisar('Sugestões confirmadas.');
@@ -271,7 +283,7 @@ async function desenhar(caixa, ctx) {
         el('div', {}, el('div', { class: 'stat-label' }, 'Sem nota'), el('div', { class: 'stat-value' }, brl(somar(saidas.filter((l) => l.situacao === 'sem_nota'), (l) => -l.valor)))),
         el('div', {}, el('div', { class: 'stat-label' }, 'Linhas pendentes'), el('div', { class: 'stat-value' }, String(pendentes.length)))),
       el('p', { class: 'section-desc' }, 'Diga o que é cada linha do extrato: pagamento de nota, pagamento sem nota ou algo que não entra no DRE. '
-        + 'O sistema sugere e aprende com as suas escolhas. O que você confirma entra no DRE pelo dia do pagamento.')),
+        + 'O sistema sugere e aprende com as suas escolhas. No DRE, a nota conta pela data dela e o pagamento sem nota pelo mês que você escolher; no DFC, tudo conta no dia do pagamento.')),
     el('section', { class: 'qb' },
       el('h3', { class: 'section-title' }, `Extrato de ${nomeMes(mes).toLowerCase()} · ${nomeUn}`),
       el('div', { class: 'cofre-acoes ex-filtros' }, botoesFiltro, confirmarProntas),

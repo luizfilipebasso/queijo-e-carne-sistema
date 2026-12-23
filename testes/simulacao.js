@@ -86,7 +86,7 @@ const T = {
   // Notas de serviço (Financeiro › Notas): uma a conferir sem valor, uma conferida e uma que não é da empresa.
   notas_servico: [
     { id: 1, situacao: 'a_conferir', prestador: 'Prestador Teste SA', cnpj_prestador: '11222333000144', numero: '123', emitida_em: MES, valor: null, tomador: 'Fulano de Tal', cnpj_tomador: '', descricao: 'Comissão', link: 'https://exemplo.gov.br/nota', unidade: null, duvida: 'Valor não informado no e-mail.', gmail_id: 'abc1' },
-    { id: 2, situacao: 'ok', prestador: 'Sistema Teste Ltda', cnpj_prestador: '22333444000155', numero: '456', emitida_em: MES, valor: 199.9, tomador: 'Empresa Teste', cnpj_tomador: '37208946000158', descricao: 'Mensalidade', link: null, unidade: UN, duvida: null, gmail_id: 'abc2' },
+    { id: 2, situacao: 'ok', prestador: 'Sistema Teste Ltda', cnpj_prestador: '22333444000155', numero: '456', emitida_em: MES, valor: 199.9, tomador: 'Empresa Teste', cnpj_tomador: '37208946000158', descricao: 'Mensalidade', link: null, unidade: UN, dre_conta_id: 2, duvida: null, gmail_id: 'abc2' },
     { id: 3, situacao: 'ignorada', prestador: 'Clínica Teste', cnpj_prestador: '33444555000166', numero: '7', emitida_em: MES, valor: 80, tomador: 'Pessoa Teste', cnpj_tomador: '', descricao: 'Consulta', link: null, unidade: null, duvida: null, gmail_id: 'abc3' }],
   notas_emails: [{ lido_em: '2026-12-20T10:00:00Z' }],
   // Notas de compra (Financeiro › Notas de compra): uma completa com itens e duplicata, uma só com o resumo e uma cancelada.
@@ -101,7 +101,7 @@ const T = {
   extrato_lancamentos: [
     { id: 1, conta_id: 1, unidade: UN, fitid: 'a', data: MES, valor: -989.87, tipo: 'DEBIT', descricao: 'PIX ENVIADO FORNECEDOR TESTE', chave: 'PIX ENVIADO FORNECEDOR TESTE', situacao: 'pendente', dre_conta_id: null, motivo: null, observacao: null },
     { id: 2, conta_id: 1, unidade: UN, fitid: 'b', data: MES, valor: 500, tipo: 'CREDIT', descricao: 'REPASSE TESTE', chave: 'REPASSE TESTE', situacao: 'pendente', dre_conta_id: null, motivo: null, observacao: null },
-    { id: 3, conta_id: 1, unidade: UN, fitid: 'c', data: MES, valor: -80, tipo: 'DEBIT', descricao: 'GAS TESTE', chave: 'GAS TESTE', situacao: 'sem_nota', dre_conta_id: 2, motivo: null, observacao: 'Botijão' },
+    { id: 3, conta_id: 1, unidade: UN, fitid: 'c', data: MES, valor: -80, tipo: 'DEBIT', descricao: 'GAS TESTE', chave: 'GAS TESTE', situacao: 'sem_nota', dre_conta_id: 2, motivo: null, competencia: MES, observacao: 'Botijão' },
     { id: 4, conta_id: 1, unidade: UN, fitid: 'd', data: MES, valor: -199.9, tipo: 'DEBIT', descricao: 'SISTEMA TESTE', chave: 'SISTEMA TESTE', situacao: 'nota', dre_conta_id: 2, motivo: null, observacao: null },
     { id: 5, conta_id: 1, unidade: UN, fitid: 'e', data: MES, valor: -37.4, tipo: 'DEBIT', descricao: 'TARIFA TESTE PACOTE DE SERVICOS COM DESCRICAO COMPRIDA', chave: 'TARIFA TESTE PACOTE DE SERVICOS COM DESCRICAO COMPRIDA', situacao: 'pendente', dre_conta_id: null, motivo: null, observacao: null }],
   // Conciliação: a linha 'd' já está ligada à nota de serviço; a 'a' casa com a nota do Fornecedor Teste (mesmo valor e nome).

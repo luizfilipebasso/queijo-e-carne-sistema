@@ -123,7 +123,7 @@ async function importar(arquivo, x, existente, nome, unidade) {
   let conta = existente;
   if (!conta) {
     const { data, error } = await supabase.from('extrato_contas')
-      .insert({ unidade, banco: x.banco, agencia: x.agencia, conta: x.conta, nome }).select().single();
+      .insert({ unidade, banco: x.banco, agencia: x.agencia, conta: x.conta, nome, cartao: Boolean(x.cartao) }).select().single();
     if (error) throw new Error(error.message);
     conta = data;
   }

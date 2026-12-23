@@ -2,10 +2,11 @@
 // Cada linha soma o que o sistema já sabe:
 // - Faturamento (produtos, taxa de entrega, acréscimos) e descontos: Saipos (public.dre_faturamento; sem cancelados).
 // - Frees (dinheiro e Pix), entregadores e vales: caixas fechados do mês (dre_contas.fonte diz a linha).
-// - Gastos do cofre: pela conta do DRE escolhida no lançamento.
+// - Notas de compra e de serviço: pela DATA DA NOTA, pagas ou não (dono, 22/12/2026, como na planilha antiga), na conta do
+//   fornecedor; devolução desconta. O dinheiro pelo dia do pagamento fica no DFC (dfc.js).
+// - Gastos do cofre: pela conta do DRE escolhida no lançamento, menos os que pagaram uma nota (já contada).
 // - Valor digitado pelo dono no mês (dre_valores), para o que ainda não tem fonte (impostos, salários...).
-// - Contas do banco: linhas do extrato confirmadas na Conciliação (com nota ou sem nota), pelo dia do pagamento (22/12/2026).
-//   Estorno (entrada) diminui a conta.
+// - Banco: pagamentos sem nota pelo mês de referência, e os juros e descontos dos pagamentos de notas (lancamentos-dre.js).
 // Meses antigos (dono, 20/12/2026): o seletor "Meses da planilha antiga" mostra o DRE de um mês de antes do sistema,
 // lido de dre_historico (planilha "DRE Queijo e Carne", linha por linha, sem divisão de lucro e fundo de reserva).
 // A coluna de comparação com o ano anterior saiu a pedido do dono no mesmo dia.
@@ -15,7 +16,8 @@ import { cabecalho } from './painel.js';
 import { lerValor, totaisDoMes } from './caixa.js';
 import { nomeMes } from './meses.js';
 import { somarDias } from './rotina-tarefas.js';
-import { buscarTudo } from './pagamentos.js';
+import { buscarTudo, carregarPagamentos } from './pagamentos.js';
+import { lancamentosDre, cofreRepetido, sugerirConta, valorNoDre } from './lancamentos-dre.js';
 
 const brl = (v) => (v < 0 ? '−' : '') + 'R$ ' + Math.abs(Number(v || 0)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const centavos = (v) => Math.round(Number(v || 0) * 100) / 100;
@@ -44,14 +46,13 @@ export function valoresDoCaixa(fechados) {
 }
 
 // Monta as linhas do DRE (função pura, usada no teste).
-export function montarDre({ contas, fat, caixa, cofre, digitados, banco = [] }) {
+export function montarDre({ contas, fat, caixa, digitados, lancamentos }) {
   const fontes = { saipos_descontos: Number(fat.desconto || 0), ...caixa };
-  const porConta = new Map(contas.map((c) => [c.id, { conta: c, auto: 0, cofre: 0, banco: 0, digitado: null }]));
+  const porConta = new Map(contas.map((c) => [c.id, { conta: c, auto: 0, notas: 0, cofre: 0, banco: 0, digitado: null }]));
   for (const c of contas) if (c.fonte) porConta.get(c.id).auto = centavos(fontes[c.fonte] ?? 0);
-  for (const l of cofre) { const x = porConta.get(l.conta_id); if (x) x.cofre = centavos(x.cofre + Number(l.valor)); }
-  for (const l of banco) { const x = porConta.get(l.dre_conta_id); if (x) x.banco = centavos(x.banco - Number(l.valor)); }
+  for (const l of lancamentos) { const x = porConta.get(l.conta_id); if (x) x[l.origem] = centavos(x[l.origem] + l.valor); }
   for (const d of digitados) { const x = porConta.get(d.conta_id); if (x) x.digitado = d; }
-  for (const x of porConta.values()) x.total = centavos(x.auto + x.cofre + x.banco + Number(x.digitado?.valor ?? 0));
+  for (const x of porConta.values()) x.total = centavos(x.auto + x.notas + x.cofre + x.banco + Number(x.digitado?.valor ?? 0));
   const faturamento = centavos(Number(fat.itens || 0) + Number(fat.entrega || 0) + Number(fat.acrescimo || 0));
   const grupos = new Map();
   for (const x of porConta.values()) {
@@ -117,33 +118,89 @@ async function telaHistorico(caixa, unidade, mes) {
         b.subtotal && linha(`(=) ${b.subtotal.nome}`, b.subtotal.valor, 'dre-subtotal' + (b.subtotal.valor < 0 ? ' dre-negativo' : ''))))));
 }
 
+const COMPRA = 'chave, cnpj_emitente, emitente, emitida_em, valor, tipo_nf, situacao, dre_conta_id, dre_fora';
+const SERVICO = 'id, cnpj_prestador, prestador, emitida_em, valor, situacao, dre_conta_id, dre_fora';
+const LINHA = 'id, data, valor, situacao, dre_conta_id, motivo, competencia, juros';
+
+// Fornecedores com notas sem conta do DRE: escolhe uma vez e vale para as próximas notas deles.
+function blocoFornecedores({ semConta, contas, unidade, recarregar }) {
+  const porForn = new Map();
+  for (const x of semConta) {
+    const k = x.cnpj || `sem-cnpj|${x.nome}`;
+    const f = porForn.get(k) ?? { cnpj: x.cnpj, nome: x.nome || 'Fornecedor não identificado', total: 0, notas: [] };
+    f.total = centavos(f.total + valorNoDre(x.tipo, x.n)); f.notas.push(x);
+    porForn.set(k, f);
+  }
+  const lista = [...porForn.values()].sort((a, b) => Math.abs(b.total) - Math.abs(a.total)).map((f) => {
+    const sugestao = sugerirConta(f.nome, contas);
+    const sel = el('select', { class: 'form-input', 'aria-label': `Conta do DRE de ${f.nome}` }, el('option', { value: '' }, 'Conta do DRE'),
+      ...[...new Set(contas.map((c) => c.grupo))].map((g) => el('optgroup', { label: g }, contas.filter((c) => c.grupo === g).map((c) => el('option', { value: String(c.id) }, c.nome)))),
+      el('option', { value: 'fora' }, 'Não entra no DRE'));
+    if (sugestao) sel.value = String(sugestao);
+    return { f, sel, sugestao };
+  });
+  const botao = el('button', { type: 'button', class: 'btn-primary' }, 'Salvar as contas escolhidas');
+  botao.addEventListener('click', async () => {
+    const escolhidos = lista.filter((x) => x.sel.value);
+    if (!escolhidos.length) return avisar('Escolha a conta de pelo menos um fornecedor.', 'erro');
+    botao.disabled = true;
+    try {
+      for (const { f, sel } of escolhidos) {
+        const fora = sel.value === 'fora', conta = fora ? null : Number(sel.value);
+        const r = f.cnpj
+          ? await supabase.rpc('definir_conta_fornecedor', { p_unidade: unidade, p_cnpj: f.cnpj, p_conta: conta, p_fora: fora })
+          : await supabase.from('notas_servico').update({ dre_conta_id: conta, dre_fora: fora }).in('id', f.notas.filter((x) => x.tipo === 'servico').map((x) => x.n.id));
+        if (r.error) throw new Error(`${f.nome}: ${r.error.message}`);
+      }
+      avisar(`Conta salva para ${escolhidos.length} ${escolhidos.length === 1 ? 'fornecedor' : 'fornecedores'}.`);
+      recarregar();
+    } catch (e) { botao.disabled = false; avisar('Não foi possível salvar: ' + e.message, 'erro'); }
+  });
+  return el('details', { class: 'dre-forn', open: true },
+    el('summary', {}, `Fornecedores sem conta do DRE (${lista.length})`),
+    el('p', { class: 'section-desc' }, 'As notas entram no DRE pela conta do fornecedor. Escolha uma vez: vale para todas as notas dele e para as próximas. '
+      + 'As que já vêm preenchidas são sugestões pelo nome; confira antes de salvar. Pode salvar aos poucos.'),
+    el('ul', { class: 'qb-lista dre-forn-lista' }, lista.map(({ f, sel, sugestao }) => el('li', {},
+      el('div', {}, el('strong', {}, f.nome), el('div', { class: 'cofre-conta' }, `${f.notas.length} ${f.notas.length === 1 ? 'nota' : 'notas'} · ${brl(f.total)}${sugestao ? ' · sugestão pelo nome' : ''}`)), sel))),
+    botao);
+}
+
 export async function telaDre(conteudo, ctx) {
   const unidade = ctx.unidade.codigo;
   const mes = ctx.mes, fim = fimDoMes(mes);
   const recarregar = () => { conteudo.replaceChildren(); telaDre(conteudo, ctx); };
-  const [contasR, fatR, caixasR, cofreR, digR, mesesR, bancoR] = await Promise.all([
+  const [contasR, fatR, caixasR, cofreR, digR, mesesR, comprasR, servicosR, refR, diaR, semCompraR, semServicoR, pag] = await Promise.all([
     supabase.from('dre_contas').select('id, grupo, nome, ordem, fonte').eq('ativo', true).order('ordem'),
     supabase.rpc('dre_faturamento', { p_unidade: unidade, p_mes: mes }),
     supabase.from('caixa_fechamentos').select('dia, valores').eq('unidade', unidade).eq('status', 'fechado').gte('dia', mes).lte('dia', fim),
-    supabase.from('cofre_lancamentos').select('conta_id, valor').eq('unidade', unidade).eq('tipo', 'saida').gte('data', mes).lte('data', fim),
+    supabase.from('cofre_lancamentos').select('id, data, descricao, conta_id, valor').eq('unidade', unidade).eq('tipo', 'saida').gte('data', mes).lte('data', fim),
     supabase.from('dre_valores').select('*').eq('unidade', unidade).eq('mes', mes),
     // Meses da planilha antiga: as linhas de faturamento bastam para saber quais meses existem.
     supabase.from('dre_historico').select('mes').eq('unidade', unidade).eq('grupo', 'Faturamento'),
-    buscarTudo(() => supabase.from('extrato_lancamentos').select('situacao, dre_conta_id, valor').eq('unidade', unidade).gte('data', mes).lte('data', fim).order('id')),
+    buscarTudo(() => supabase.from('notas_compra').select(COMPRA).eq('unidade', unidade)
+      .gte('emitida_em', `${mes}T00:00:00-03:00`).lt('emitida_em', `${somarDias(fim, 1)}T00:00:00-03:00`).order('chave')),
+    buscarTudo(() => supabase.from('notas_servico').select(SERVICO).eq('unidade', unidade).gte('emitida_em', mes).lte('emitida_em', fim).order('id')),
+    buscarTudo(() => supabase.from('extrato_lancamentos').select(LINHA).eq('unidade', unidade).eq('competencia', mes).order('id')),
+    buscarTudo(() => supabase.from('extrato_lancamentos').select(LINHA).eq('unidade', unidade).gte('data', mes).lte('data', fim).order('id')),
+    buscarTudo(() => supabase.from('notas_compra').select(COMPRA).eq('unidade', unidade).is('dre_conta_id', null).eq('dre_fora', false).order('chave')),
+    buscarTudo(() => supabase.from('notas_servico').select(SERVICO).eq('unidade', unidade).is('dre_conta_id', null).eq('dre_fora', false).order('id')),
+    carregarPagamentos(unidade),
   ]);
-  const erro = [contasR, fatR, caixasR, cofreR, digR, mesesR, bancoR].find((r) => r.error)?.error;
+  const erro = [contasR, fatR, caixasR, cofreR, digR, mesesR, comprasR, servicosR, refR, diaR, semCompraR, semServicoR, pag].find((r) => r.error)?.error;
   if (erro) {
     conteudo.append(el('section', {}, el('p', { class: 'aviso aviso-erro' }, 'Erro ao carregar o DRE: ' + erro.message)));
     return;
   }
   const fat = fatR.data ?? {};
-  const dre = montarDre({ contas: contasR.data, fat, caixa: valoresDoCaixa(caixasR.data), cofre: cofreR.data, digitados: digR.data, banco: bancoR.data.filter((l) => l.situacao === 'sem_nota' || l.situacao === 'nota') });
+  const linhas = [...new Map([...refR.data, ...diaR.data].map((l) => [l.id, l])).values()];
+  const lancamentos = lancamentosDre({ mes, fim, contas: contasR.data, compras: comprasR.data, servicos: servicosR.data, linhas, pagamentos: pag.pagamentos, cofre: cofreR.data });
+  const dre = montarDre({ contas: contasR.data, fat, caixa: valoresDoCaixa(caixasR.data), digitados: digR.data, lancamentos });
   const base = dre.faturamento;
 
   // Linha de uma conta: valor, de onde veio e "Digitar" para o valor do mês.
   const ORIGEM = { saipos_descontos: 'Saipos', caixa_frees_pix: 'caixa', caixa_frees_dinheiro: 'caixa', caixa_entregadores: 'caixa', caixa_vales: 'caixa' };
   const linhaConta = (x) => {
-    const origens = [x.auto && ORIGEM[x.conta.fonte], x.cofre && 'cofre', x.banco && 'banco', x.digitado && 'digitado'].filter(Boolean);
+    const origens = [x.auto && ORIGEM[x.conta.fonte], x.notas && 'notas', x.cofre && 'cofre', x.banco && 'banco', x.digitado && 'digitado'].filter(Boolean);
     const editar = el('button', { type: 'button', class: 'btn-link dre-digitar', 'aria-label': `Digitar o valor de ${x.conta.nome}` }, x.digitado ? 'Alterar' : 'Digitar');
     const linha = el('div', { class: 'dre-linha' + (x.total ? '' : ' dre-vazia') },
       el('span', { class: 'dre-nome' }, x.conta.nome, origens.length > 0 && el('span', { class: 'dre-origem' }, origens.join(' + '))),
@@ -157,7 +214,7 @@ export async function telaDre(conteudo, ctx) {
       const obs = el('input', { class: 'form-input', type: 'text', maxLength: 300, placeholder: 'Observação (opcional)', value: x.digitado?.observacao ?? '', 'aria-label': 'Observação' });
       const salvar = el('button', { type: 'submit', class: 'btn-primary' }, 'Salvar');
       const form = el('form', { class: 'dre-form' },
-        (x.auto || x.cofre || x.banco) ? el('p', { class: 'section-desc' }, `Já tem ${brl(x.auto + x.cofre + x.banco)} automático; o valor digitado é somado.`) : null,
+        (x.auto || x.notas || x.cofre || x.banco) ? el('p', { class: 'section-desc' }, `Já tem ${brl(x.auto + x.notas + x.cofre + x.banco)} automático; o valor digitado é somado.`) : null,
         valor, obs, salvar,
         x.digitado && el('button', {
           type: 'button', class: 'btn-link', onclick: async () => {
@@ -196,17 +253,25 @@ export async function telaDre(conteudo, ctx) {
       b.linhas.map(linhaConta)),
     b.subtotal && linhaTotal(`(=) ${b.subtotal.nome}`, b.subtotal.valor, 'dre-subtotal' + (b.subtotal.valor < 0 ? ' dre-negativo' : ''))));
 
-  const pendentes = bancoR.data.filter((l) => l.situacao === 'pendente').length;
-  const repetidas = dre.blocos.flatMap((b) => b.linhas).filter((x) => x.banco && x.digitado).map((x) => x.conta.nome);
+  const pendentes = diaR.data.filter((l) => l.situacao === 'pendente').length;
+  const repetidas = dre.blocos.flatMap((b) => b.linhas).filter((x) => (x.banco || x.notas) && x.digitado).map((x) => x.conta.nome);
+  const cofreDobro = cofreRepetido({ compras: comprasR.data, servicos: servicosR.data, cofre: cofreR.data, pagamentos: pag.pagamentos });
+  const semConta = [...semCompraR.data.filter((n) => n.situacao === 'autorizada').map((n) => ({ tipo: 'compra', cnpj: n.cnpj_emitente, nome: n.emitente, n })),
+    ...semServicoR.data.filter((n) => n.situacao === 'ok').map((n) => ({ tipo: 'servico', cnpj: n.cnpj_prestador, nome: n.prestador, n }))].filter((x) => !x.n.dre_conta_id && !x.n.dre_fora && Number(x.n.valor) > 0);
+  const doMes = new Set([...comprasR.data.map((n) => n.chave), ...servicosR.data.map((n) => n.id)]);
+  const semContaMes = centavos(semConta.filter((x) => doMes.has(x.n.chave ?? x.n.id)).reduce((s, x) => s + valorNoDre(x.tipo, x.n), 0));
   const avisos = [
     Number(fat.sem_detalhe) > 0 && `${fat.sem_detalhe} pedidos do mês ainda estão sendo recarregados da Saipos com o detalhe do faturamento; até lá, eles contam inteiros em "Produtos".`,
-    !bancoR.data.length && 'Nenhum extrato do banco neste mês. Envie o OFX em Extratos ou digite o valor nas linhas que faltam (impostos, salários, aluguel...).',
+    !diaR.data.length && 'Nenhum extrato do banco neste mês. Envie o OFX em Extratos ou digite o valor nas linhas que faltam (impostos, salários, aluguel...).',
     pendentes > 0 && `${pendentes} ${pendentes === 1 ? 'linha do extrato ainda está pendente' : 'linhas do extrato ainda estão pendentes'} na Conciliação e não ${pendentes === 1 ? 'entrou' : 'entraram'} aqui.`,
-    repetidas.length > 0 && `Confira se não está contado duas vezes (banco e valor digitado): ${repetidas.join(', ')}.`,
+    repetidas.length > 0 && `Confira se não está contado duas vezes (notas ou banco, e também digitado): ${repetidas.join(', ')}.`,
+    cofreDobro.length > 0 && `Pode estar contado duas vezes (gasto do cofre e nota do mesmo valor): ${cofreDobro.map((x) => `${x.gasto.descricao} e ${x.nota.nome}, ${brl(x.gasto.valor)}`).join('; ')}. Se for a mesma compra, abra a nota e escolha o gasto do cofre em "Paga de outro jeito?".`,
+    semContaMes > 0 && `Faltam ${brl(semContaMes)} em notas deste mês sem conta do DRE: escolha a conta dos fornecedores abaixo.`,
   ].filter(Boolean);
   const atual = el('div', {},
-    el('p', { class: 'section-desc' }, `${Number(fat.pedidos || 0).toLocaleString('pt-BR')} pedidos, sem cancelados. Origem de cada valor: Saipos, caixa (caixas fechados), cofre, banco (extrato conciliado) ou digitado por você.`),
+    el('p', { class: 'section-desc' }, `${Number(fat.pedidos || 0).toLocaleString('pt-BR')} pedidos, sem cancelados. Origem de cada valor: Saipos, caixa (caixas fechados), notas (pela data da nota), cofre, banco (pagamentos sem nota) ou digitado por você. Para ver o dinheiro pelo dia do pagamento, use o DFC.`),
     avisos.map((t) => el('p', { class: 'aviso' }, t)),
+    semConta.length > 0 && blocoFornecedores({ semConta, contas: contasR.data.filter((c) => !c.fonte), unidade, recarregar }),
     el('div', { class: 'dre-tabela' }, faturamento, blocos));
 
   // Seletor dos meses de antes do sistema (planilha antiga), do mais novo para o mais antigo.

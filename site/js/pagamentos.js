@@ -11,7 +11,7 @@ const hoje = () => new Date().toLocaleDateString('en-CA', { timeZone: 'America/S
 export const dataBR = (d) => (d ? `${d.slice(8, 10)}/${d.slice(5, 7)}/${d.slice(0, 4)}` : 'sem data');
 const dia = (iso) => (!iso ? null : iso.length === 10 ? iso : new Date(iso).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }));
 const dias = (a, b) => Math.round((Date.parse(a) - Date.parse(b)) / 864e5);
-export const FORMAS = ['Dinheiro ou cofre', 'Cartão de crédito', 'Descontada no repasse da plataforma', 'Bonificação ou sem cobrança', 'Outro'];
+export const FORMAS = ['Dinheiro (sem lançamento no cofre)', 'Cartão de crédito', 'Descontada no repasse da plataforma', 'Devolvida ao fornecedor', 'Bonificação ou sem cobrança', 'Outro'];
 
 // O banco devolve no máximo 1.000 linhas por vez: busca em páginas até acabar. A consulta precisa ter ordem fixa.
 export async function buscarTudo(consulta) {
@@ -26,16 +26,17 @@ export async function buscarTudo(consulta) {
 
 // Pagamentos já registrados da unidade e o dia em que começa o 1º extrato enviado.
 export async function carregarPagamentos(unidade) {
-  const [pagR, contasR, impR] = await Promise.all([
+  const [pagR, contasR, impR, cofreR] = await Promise.all([
     buscarTudo(() => supabase.from('nota_pagamentos').select('*').eq('unidade', unidade).order('id')),
     supabase.from('extrato_contas').select('id').eq('unidade', unidade),
     supabase.from('extrato_importacoes').select('conta_id, inicio').order('inicio'),
+    buscarTudo(() => supabase.from('cofre_lancamentos').select('id, data, tipo, descricao, valor').eq('unidade', unidade).eq('tipo', 'saida').order('id')),
   ]);
-  const error = [pagR, contasR, impR].find((r) => r.error)?.error ?? null;
+  const error = [pagR, contasR, impR, cofreR].find((r) => r.error)?.error ?? null;
   if (error) return { error };
   const contas = new Set(contasR.data.map((c) => c.id));
   const inicioExtrato = impR.data.filter((i) => contas.has(i.conta_id) && i.inicio).map((i) => i.inicio).sort()[0] ?? null;
-  return { error: null, pagamentos: pagR.data, inicioExtrato };
+  return { error: null, pagamentos: pagR.data, inicioExtrato, cofre: cofreR.data.filter((c) => c.tipo === 'saida') };
 }
 
 export const notaValida = (tipo, n) => Number(n.valor) > 0
@@ -49,7 +50,7 @@ export function parcelasDaNota(tipo, n, pagamentos) {
   const parcelas = (dup.length ? dup.map((d, i) => ({ parcela: String(i + 1), valor: centavos(d.valor), vencimento: dia(d.vencimento) || emitida }))
     : [{ parcela: '', valor: centavos(n.valor), vencimento: emitida }])
     .map((p) => ({
-      ...p, aberto: p.valor, tipo, id: tipo === 'compra' ? n.chave : n.id, total: dup.length || 1, emitida,
+      ...p, aberto: p.valor, tipo, id: tipo === 'compra' ? n.chave : n.id, total: dup.length || 1, emitida, conta: n.dre_conta_id ?? null, fora: Boolean(n.dre_fora),
       cnpj: (tipo === 'compra' ? n.cnpj_emitente : n.cnpj_prestador) || '', fornecedor: (tipo === 'compra' ? n.emitente : n.prestador) || 'Fornecedor não identificado', numero: n.numero || '',
     }));
   for (const pg of pagamentosDa(tipo, n, pagamentos)) {
@@ -80,7 +81,7 @@ export function situacaoNota(tipo, n, pagamentos, inicioExtrato) {
 }
 
 // Etiqueta da situação + "Paga de outro jeito" (ou desfazer), usada nas telas de notas.
-export function blocoPagamento({ tipo, nota, unidade, pagamentos, inicioExtrato, recarregar }) {
+export function blocoPagamento({ tipo, nota, unidade, pagamentos, inicioExtrato, cofre = [], recarregar }) {
   const s = situacaoNota(tipo, nota, pagamentos, inicioExtrato);
   const etiqueta = el('span', { class: `pg-situacao pg-${s.id}` }, s.texto);
   const manuais = pagamentosDa(tipo, nota, pagamentos).filter((p) => p.forma);
@@ -94,14 +95,19 @@ export function blocoPagamento({ tipo, nota, unidade, pagamentos, inicioExtrato,
       },
     }, `Desfazer "${manuais[0].forma}"`));
   } else if (s.id !== 'paga') {
+    const abertas = parcelasDaNota(tipo, nota, pagamentos).filter((p) => p.aberto > 0);
+    const falta = centavos(abertas.reduce((s, p) => s + p.aberto, 0));
+    // Gastos do cofre de mesmo valor, ainda sem nota: ligar os dois evita contar a compra duas vezes no DRE.
+    const doCofre = cofre.filter((c) => centavos(c.valor) === falta && Math.abs(dias(c.data, abertas[0].emitida ?? c.data)) <= 60 && !pagamentos.some((p) => p.cofre_id === c.id));
     const forma = el('select', { class: 'form-input pg-forma', 'aria-label': `Como a nota ${nota.numero} foi paga` },
-      el('option', { value: '' }, 'Paga de outro jeito?'), FORMAS.map((f) => el('option', { value: f }, f)));
+      el('option', { value: '' }, 'Paga de outro jeito?'), doCofre.map((c) => el('option', { value: `cofre:${c.id}` }, `Cofre, ${dataBR(c.data)}: ${c.descricao}`)), FORMAS.map((f) => el('option', { value: f }, f)));
     forma.addEventListener('change', async () => {
       if (!forma.value) return;
       forma.disabled = true;
-      const linhas = parcelasDaNota(tipo, nota, pagamentos).filter((p) => p.aberto > 0).map((p) => ({
+      const gasto = doCofre.find((c) => `cofre:${c.id}` === forma.value);
+      const linhas = abertas.map((p) => ({
         unidade, nota_compra: tipo === 'compra' ? nota.chave : null, nota_servico: tipo === 'servico' ? nota.id : null,
-        parcela: p.parcela, valor: p.aberto, forma: forma.value, pago_em: hoje(),
+        parcela: p.parcela, valor: p.aberto, forma: gasto ? 'Dinheiro do cofre' : forma.value, cofre_id: gasto?.id ?? null, pago_em: gasto?.data ?? hoje(),
       }));
       const { error } = await supabase.from('nota_pagamentos').insert(linhas);
       if (error) { forma.disabled = false; forma.value = ''; return avisar('Não foi possível marcar: ' + error.message, 'erro'); }
@@ -111,6 +117,28 @@ export function blocoPagamento({ tipo, nota, unidade, pagamentos, inicioExtrato,
     caixa.append(forma);
   }
   return { situacao: s, etiqueta, acoes: caixa };
+}
+
+// Conta do DRE da nota: vem do fornecedor e pode ser trocada só nesta nota ou em todas dele.
+export function seletorConta({ tipo, nota, unidade, contas, recarregar }) {
+  const cnpj = tipo === 'compra' ? nota.cnpj_emitente : nota.cnpj_prestador;
+  const sel = el('select', { class: 'form-input pg-forma', 'aria-label': `Conta do DRE da nota ${nota.numero || ''}` }, el('option', { value: '' }, 'Conta do DRE'),
+    ...[...new Set(contas.map((c) => c.grupo))].map((g) => el('optgroup', { label: g }, contas.filter((c) => c.grupo === g).map((c) => el('option', { value: String(c.id) }, c.nome)))),
+    el('option', { value: 'fora' }, 'Não entra no DRE'));
+  sel.value = nota.dre_fora ? 'fora' : nota.dre_conta_id ? String(nota.dre_conta_id) : '';
+  sel.addEventListener('change', async () => {
+    if (!sel.value) return;
+    const fora = sel.value === 'fora', conta = fora ? null : Number(sel.value);
+    sel.disabled = true;
+    const tabela = supabase.from(tipo === 'compra' ? 'notas_compra' : 'notas_servico').update({ dre_conta_id: conta, dre_fora: fora });
+    let r = await (tipo === 'compra' ? tabela.eq('chave', nota.chave) : tabela.eq('id', nota.id));
+    if (!r.error && !fora && cnpj && confirm('Usar esta conta em todas as notas deste fornecedor, inclusive as próximas?\n\nOK = todas · Cancelar = só esta nota')) {
+      r = await supabase.rpc('definir_conta_fornecedor', { p_unidade: unidade, p_cnpj: cnpj, p_conta: conta, p_todas: true });
+    }
+    if (r.error) avisar('Não foi possível salvar a conta: ' + r.error.message, 'erro'); else avisar('Conta do DRE salva.');
+    recarregar();
+  });
+  return sel;
 }
 
 // ----- Sugestões -----

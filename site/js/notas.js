@@ -11,7 +11,7 @@ import { cabecalho } from './painel.js';
 import { lerValor } from './caixa.js';
 import { nomeMes } from './meses.js';
 import { somarDias } from './rotina-tarefas.js';
-import { carregarPagamentos, notaValida, blocoPagamento } from './pagamentos.js';
+import { carregarPagamentos, notaValida, blocoPagamento, seletorConta } from './pagamentos.js';
 
 const brl = (v) => 'R$ ' + Number(v || 0).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const centavos = (v) => Math.round(Number(v || 0) * 100) / 100;
@@ -29,11 +29,12 @@ export async function telaNotas(conteudo, ctx) {
   const mes = ctx.mes, fim = fimDoMes(mes);
   const recarregar = () => { conteudo.replaceChildren(); telaNotas(conteudo, ctx); };
 
-  const [conferirR, mesR, emailsR, pag] = await Promise.all([
+  const [conferirR, mesR, emailsR, pag, dreR] = await Promise.all([
     supabase.from('notas_servico').select('*').eq('situacao', 'a_conferir').order('emitida_em'),
     supabase.from('notas_servico').select('*').in('situacao', ['ok', 'ignorada']).gte('emitida_em', mes).lte('emitida_em', fim).order('emitida_em'),
     supabase.from('notas_emails').select('lido_em').order('lido_em', { ascending: false }).limit(1),
     carregarPagamentos(unidade),
+    supabase.from('dre_contas').select('id, grupo, nome, ordem, fonte').eq('ativo', true).order('ordem'),
   ]);
   const erro = [conferirR, mesR, emailsR, pag].find((r) => r.error)?.error;
   if (erro) {
@@ -42,6 +43,7 @@ export async function telaNotas(conteudo, ctx) {
   }
   const aConferir = conferirR.data.filter((n) => n.situacao === 'a_conferir');
   const doMes = mesR.data.filter((n) => n.situacao === 'ok' && n.unidade === unidade);
+  const contasDre = (dreR.data ?? []).filter((c) => !c.fonte);
   const pagto = new Map(doMes.filter((n) => notaValida('servico', n)).map((n) => [n.id, blocoPagamento({ tipo: 'servico', nota: n, unidade, ...pag, recarregar })]));
   const emAberto = [...pagto.values()].reduce((s, p) => s + p.situacao.aberto, 0);
   const ignoradas = mesR.data.filter((n) => n.situacao === 'ignorada');
@@ -140,7 +142,7 @@ export async function telaNotas(conteudo, ctx) {
         ? el('ul', { class: 'qb-lista' }, doMes.map((n) => el('li', { class: 'cofre-pendente' },
           el('div', { class: 'nt-linha' }, titulo(n), el('strong', { class: 'nt-valor' }, brl(n.valor))),
           pagto.has(n.id) && el('div', {}, pagto.get(n.id).etiqueta),
-          el('span', { class: 'cofre-acoes' }, links(n), voltar(n, 'Corrigir'), pagto.get(n.id)?.acoes))))
+          el('span', { class: 'cofre-acoes' }, links(n), voltar(n, 'Corrigir'), seletorConta({ tipo: 'servico', nota: n, unidade, contas: contasDre, recarregar }), pagto.get(n.id)?.acoes))))
         : el('p', { class: 'rt-vazio' }, 'Nenhuma nota desta unidade neste mês.'),
       ignoradas.length > 0 && el('details', { class: 'qb-ferias' },
         el('summary', {}, `Não são da empresa (${ignoradas.length})`),
