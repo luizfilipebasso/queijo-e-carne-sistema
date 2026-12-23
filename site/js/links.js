@@ -3,12 +3,15 @@
 //   alteram e apagam pela própria aba (dono, 12/12/2026); o banco só deixa a equipe da unidade.
 // - PDF guardado no sistema (Escala mensal, Guia de montagem): campo "arquivo"; dono e gerente enviam por aqui.
 // - Relatórios da Nutricionista: os 2 PDFs do mês mais recente, enviados na Rotina (dono, 15/10/2026; antes em Lançamentos).
+//   Desde 22/12/2026 (dono) também por aqui: dono, gerente e administrativo enviam ou trocam o relatório do mês atual
+//   ou do anterior, com o mesmo formulário da Rotina (a IA lê a nota e a data; Salvar lança no Desempenho).
 import { supabase } from './supabase.js';
 import { el, avisar } from './util.js';
 import { icone } from './icones.js';
 import { cabecalho } from './painel.js';
 import { abrirPdf, enviarPdf } from './documentos.js';
 import { nomeMes } from './meses.js';
+import { formLancamento, hojeBrasil } from './lancar.js';
 
 export async function telaLinks(conteudo, ctx) {
   const unidade = ctx.unidade.codigo;
@@ -147,11 +150,38 @@ export async function telaLinks(conteudo, ctx) {
   conteudo.append(el('section', { class: 'sec-links' },
     cabecalho(`Links importantes · ${ctx.unidade.nome}`, null, 'link'),
     el('p', { class: 'section-desc' }, podeEnviar
-      ? 'Toque para abrir. Os PDFs ficam guardados no sistema; use "Enviar PDF" para trocar. Os outros links você inclui, altera ou apaga aqui. Os relatórios da nutricionista são enviados na Rotina.'
+      ? 'Toque para abrir. Os PDFs ficam guardados no sistema; use "Enviar PDF" para trocar. Os outros links você inclui, altera ou apaga aqui. Os relatórios da nutricionista você envia em "Enviar relatório da nutricionista" (ou na Rotina).'
       : 'Toque para abrir. Os PDFs abrem direto; a planilha abre no Google Drive com o mesmo e-mail que você usa aqui.'),
     el('div', { class: 'link-lista' }, itens),
     podeEnviar && el('details', { class: 'link-novo' },
       el('summary', { class: 'btn-sec' }, '+ Incluir link'),
       formularioLink(null, null)),
+    podeEnviar && blocoNutri(ctx, recarregar),
   ));
+}
+
+// Enviar ou trocar o relatório da nutricionista (mês atual ou anterior, 1ª ou 2ª visita).
+function blocoNutri(ctx, recarregar) {
+  const atual = hojeBrasil().slice(0, 7) + '-01';
+  const d = new Date(atual + 'T12:00:00'); d.setMonth(d.getMonth() - 1);
+  const anterior = d.toISOString().slice(0, 7) + '-01';
+  const mes = el('select', { class: 'form-input', 'aria-label': 'Mês do relatório' },
+    el('option', { value: atual }, nomeMes(atual)), el('option', { value: anterior }, nomeMes(anterior)));
+  const visita = el('select', { class: 'form-input', 'aria-label': 'Visita' },
+    el('option', { value: '1' }, '1ª visita'), el('option', { value: '2' }, '2ª visita'));
+  const lugar = el('div');
+  const abrir = el('button', { type: 'button', class: 'btn-sec btn-forte' }, 'Abrir');
+  abrir.addEventListener('click', async () => {
+    lugar.replaceChildren(el('p', { class: 'et-carregando' }, 'Carregando…'));
+    try {
+      const form = await formLancamento({ ctx, tipo: 'nutri', referencia: mes.value, visita: Number(visita.value), aoSalvar: recarregar });
+      lugar.replaceChildren(form);
+    } catch (e) {
+      lugar.replaceChildren(el('p', { class: 'aviso aviso-erro' }, 'Erro ao abrir: ' + e.message));
+    }
+  });
+  return el('details', { class: 'link-novo' },
+    el('summary', { class: 'btn-sec' }, 'Enviar relatório da nutricionista'),
+    el('div', { class: 'form-row' }, mes, visita, abrir),
+    lugar);
 }
