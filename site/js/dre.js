@@ -7,6 +7,8 @@
 // - Gastos do cofre: pela conta do DRE escolhida no lançamento, menos os que pagaram uma nota (já contada).
 // - Valor digitado pelo dono no mês (dre_valores), para o que ainda não tem fonte (impostos, salários...).
 // - Banco: pagamentos sem nota pelo mês de referência, e os juros e descontos dos pagamentos de notas (lancamentos-dre.js).
+// - Balanço de estoque: estoque do começo − do fim do mês, das quinzenas do CMV. Consumo da equipe: valor fixo por mês
+//   (parametros, dre_lanches_equipe) que sai dos custos e entra em Lanches Equipe (22/12/2026, como na planilha).
 // Meses antigos (dono, 20/12/2026): o seletor "Meses da planilha antiga" mostra o DRE de um mês de antes do sistema,
 // lido de dre_historico (planilha "DRE Queijo e Carne", linha por linha, sem divisão de lucro e fundo de reserva).
 // A coluna de comparação com o ano anterior saiu a pedido do dono no mesmo dia.
@@ -17,7 +19,7 @@ import { lerValor, totaisDoMes } from './caixa.js';
 import { nomeMes } from './meses.js';
 import { somarDias } from './rotina-tarefas.js';
 import { buscarTudo, carregarPagamentos } from './pagamentos.js';
-import { lancamentosDre, cofreRepetido, sugerirConta, valorNoDre, mesNoDre, somarMes } from './lancamentos-dre.js';
+import { lancamentosDre, cofreRepetido, sugerirConta, valorNoDre, mesNoDre, somarMes, balancoEstoque } from './lancamentos-dre.js';
 
 const brl = (v) => (v < 0 ? '−' : '') + 'R$ ' + Math.abs(Number(v || 0)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const centavos = (v) => Math.round(Number(v || 0) * 100) / 100;
@@ -169,7 +171,7 @@ export async function telaDre(conteudo, ctx) {
   const unidade = ctx.unidade.codigo;
   const mes = ctx.mes, fim = fimDoMes(mes);
   const recarregar = () => { conteudo.replaceChildren(); telaDre(conteudo, ctx); };
-  const [contasR, fatR, caixasR, cofreR, digR, mesesR, comprasR, servicosR, refR, diaR, semCompraR, semServicoR, pag] = await Promise.all([
+  const [contasR, fatR, caixasR, cofreR, digR, mesesR, comprasR, servicosR, refR, diaR, semCompraR, semServicoR, pag, cmvR, parR] = await Promise.all([
     supabase.from('dre_contas').select('id, grupo, nome, ordem, fonte').eq('ativo', true).order('ordem'),
     supabase.rpc('dre_faturamento', { p_unidade: unidade, p_mes: mes }),
     supabase.from('caixa_fechamentos').select('dia, valores').eq('unidade', unidade).eq('status', 'fechado').gte('dia', mes).lte('dia', fim),
@@ -186,8 +188,10 @@ export async function telaDre(conteudo, ctx) {
     buscarTudo(() => supabase.from('notas_compra').select(COMPRA).eq('unidade', unidade).is('dre_conta_id', null).eq('dre_fora', false).order('chave')),
     buscarTudo(() => supabase.from('notas_servico').select(SERVICO).eq('unidade', unidade).is('dre_conta_id', null).eq('dre_fora', false).order('id')),
     carregarPagamentos(unidade),
+    supabase.from('cmv_quinzena').select('inicio, estoque_inicial, estoque_final').eq('unidade', unidade).gte('inicio', somarMes(mes, -1)).lte('inicio', somarMes(mes, 1)),
+    supabase.from('parametros').select('chave, valor, vale_a_partir_de').eq('unidade', unidade).eq('chave', 'dre_lanches_equipe').lte('vale_a_partir_de', mes),
   ]);
-  const erro = [contasR, fatR, caixasR, cofreR, digR, mesesR, comprasR, servicosR, refR, diaR, semCompraR, semServicoR, pag].find((r) => r.error)?.error;
+  const erro = [contasR, fatR, caixasR, cofreR, digR, mesesR, comprasR, servicosR, refR, diaR, semCompraR, semServicoR, pag, cmvR, parR].find((r) => r.error)?.error;
   if (erro) {
     conteudo.append(el('section', {}, el('p', { class: 'aviso aviso-erro' }, 'Erro ao carregar o DRE: ' + erro.message)));
     return;
@@ -196,11 +200,14 @@ export async function telaDre(conteudo, ctx) {
   const linhas = [...new Map([...refR.data, ...diaR.data].map((l) => [l.id, l])).values()];
   const compras = comprasR.data.filter((n) => mesNoDre(n) === mes);
   const lancamentos = lancamentosDre({ mes, fim, contas: contasR.data, compras, servicos: servicosR.data, linhas, pagamentos: pag.pagamentos, cofre: cofreR.data });
-  const dre = montarDre({ contas: contasR.data, fat, caixa: valoresDoCaixa(caixasR.data), digitados: digR.data, lancamentos });
+  const estoque = balancoEstoque(cmvR.data, mes);
+  const lanches = Number(parR.data.filter((p) => p.chave === 'dre_lanches_equipe').sort((a, b) => (a.vale_a_partir_de < b.vale_a_partir_de ? 1 : -1))[0]?.valor ?? 0);
+  const automaticos = { ...valoresDoCaixa(caixasR.data), balanco_estoque: estoque.valor ?? 0, consumo_equipe_menos: -lanches, consumo_equipe: lanches };
+  const dre = montarDre({ contas: contasR.data, fat, caixa: automaticos, digitados: digR.data, lancamentos });
   const base = dre.faturamento;
 
   // Linha de uma conta: valor, de onde veio e "Digitar" para o valor do mês.
-  const ORIGEM = { saipos_descontos: 'Saipos', caixa_frees_pix: 'caixa', caixa_frees_dinheiro: 'caixa', caixa_entregadores: 'caixa', caixa_vales: 'caixa' };
+  const ORIGEM = { saipos_descontos: 'Saipos', caixa_frees_pix: 'caixa', caixa_frees_dinheiro: 'caixa', caixa_entregadores: 'caixa', caixa_vales: 'caixa', balanco_estoque: 'estoque', consumo_equipe_menos: 'valor fixo', consumo_equipe: 'valor fixo' };
   const linhaConta = (x) => {
     const origens = [x.auto && ORIGEM[x.conta.fonte], x.notas && 'notas', x.cofre && 'cofre', x.banco && 'banco', x.digitado && 'digitado'].filter(Boolean);
     const editar = el('button', { type: 'button', class: 'btn-link dre-digitar', 'aria-label': `Digitar o valor de ${x.conta.nome}` }, x.digitado ? 'Alterar' : 'Digitar');
@@ -264,6 +271,8 @@ export async function telaDre(conteudo, ctx) {
   const semContaMes = centavos(semConta.filter((x) => doMes.has(x.n.chave ?? x.n.id)).reduce((s, x) => s + valorNoDre(x.tipo, x.n), 0));
   const avisos = [
     Number(fat.sem_detalhe) > 0 && `${fat.sem_detalhe} pedidos do mês ainda estão sendo recarregados da Saipos com o detalhe do faturamento; até lá, eles contam inteiros em "Produtos".`,
+    estoque.valor === null && fim < new Date().toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' })
+      && `Sem o balanço de estoque: falta o estoque do ${[estoque.inicial === null && 'começo', estoque.final === null && 'fim'].filter(Boolean).join(' e do ')} do mês, que se lança com o CMV da quinzena (Rotina).`,
     !diaR.data.length && 'Nenhum extrato do banco neste mês. Envie o OFX em Extratos ou digite o valor nas linhas que faltam (impostos, salários, aluguel...).',
     pendentes > 0 && `${pendentes} ${pendentes === 1 ? 'linha do extrato ainda está pendente' : 'linhas do extrato ainda estão pendentes'} na Conciliação e não ${pendentes === 1 ? 'entrou' : 'entraram'} aqui.`,
     repetidas.length > 0 && `Confira se não está contado duas vezes (notas ou banco, e também digitado): ${repetidas.join(', ')}.`,

@@ -57,6 +57,16 @@ export function lancamentosDre({ mes, fim, contas, compras, servicos, linhas, pa
   return l1;
 }
 
+// Balanço de estoque do mês (dono, 22/12/2026, como na planilha antiga): estoque do começo − estoque do fim, das quinzenas do CMV.
+// O fim de um mês é o começo do outro: se um dos dois não foi lançado, vale o vizinho. Só itens de CMV entram na contagem.
+export function balancoEstoque(cmv, mes) {
+  const q = (inicio, campo) => { const v = cmv.find((c) => c.inicio === inicio)?.[campo]; return v === null || v === undefined ? null : Number(v); };
+  const dia16 = (m) => m.slice(0, 8) + '16';
+  const inicial = q(mes, 'estoque_inicial') ?? q(dia16(somarMes(mes, -1)), 'estoque_final');
+  const final = q(dia16(mes), 'estoque_final') ?? q(somarMes(mes, 1), 'estoque_inicial');
+  return { inicial, final, valor: inicial === null || final === null ? null : centavos(inicial - final) };
+}
+
 // Gastos do cofre que parecem ser de uma nota do mês (mesmo valor, até 10 dias) e ainda não foram ligados a ela.
 export function cofreRepetido({ compras, servicos, cofre, pagamentos }) {
   const ligados = new Set(pagamentos.map((p) => p.cofre_id).filter(Boolean));

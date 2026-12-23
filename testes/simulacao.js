@@ -74,7 +74,9 @@ const T = {
   consumo_clientes: [{ cliente_id: 10, pessoa_id: 'a2', geral: false }],
   consumo_atribuicoes: [{ id: 1, id_sale: 3, pessoa_id: 'a1', valor: 32 }],
   // Caixa cofre: contas do DRE inventadas, um saldo inicial, um gasto e uma sangria conferida com diferença.
-  dre_contas: [{ id: 1, grupo: 'Custos Variáveis', nome: 'Mercado', ordem: 1 }, { id: 2, grupo: 'Gastos Fixos', nome: 'Gás', ordem: 2 }, { id: 3, grupo: 'Custos com Vendas', nome: 'Descontos', ordem: 3, fonte: 'saipos_descontos' }, { id: 4, grupo: 'Despesas com Pessoas', nome: 'Extras Pagos em Caixa', ordem: 4, fonte: 'caixa_frees_dinheiro' }, { id: 5, grupo: 'Impostos e deduções', nome: 'ICMS', ordem: 5 }],
+  dre_contas: [{ id: 1, grupo: 'Custos Variáveis', nome: 'Mercado', ordem: 1 }, { id: 2, grupo: 'Gastos Fixos', nome: 'Gás', ordem: 2 }, { id: 3, grupo: 'Custos com Vendas', nome: 'Descontos', ordem: 3, fonte: 'saipos_descontos' }, { id: 4, grupo: 'Despesas com Pessoas', nome: 'Extras Pagos em Caixa', ordem: 4, fonte: 'caixa_frees_dinheiro' }, { id: 5, grupo: 'Impostos e deduções', nome: 'ICMS', ordem: 5 }, { id: 6, grupo: 'Custos Variáveis', nome: 'Balanço de estoque', ordem: 6, fonte: 'balanco_estoque' }, { id: 7, grupo: 'Custos Variáveis', nome: 'Consumo Funcionários', ordem: 7, fonte: 'consumo_equipe_menos' }, { id: 8, grupo: 'Despesas com Pessoas', nome: 'Lanches Equipe', ordem: 8, fonte: 'consumo_equipe' }],
+  cmv_quinzena: [{ inicio: MES, estoque_inicial: 1000, estoque_final: 900 }, { inicio: MES.slice(0, 8) + '16', estoque_inicial: 900, estoque_final: 750 }],
+  parametros: [{ chave: 'dre_lanches_equipe', valor: 300, vale_a_partir_de: '2026-10-01' }],
   // Marketing: um post, uma data, um material, um gasto e um orçamento inventados.
   mkt_posts: [{ id: 1, unidade: UN, data: MES, tipo: 'reels', frente: 'Instagram e Facebook (Meta)', titulo: 'Reels de teste', status: 'agendado', material_id: 1, observacao: null }],
   mkt_datas: [{ id: 1, unidade: null, dia: MES, nome: 'Data de teste', camada: 'grande' }],
