@@ -2,7 +2,7 @@
 // Cada linha soma o que o sistema já sabe:
 // - Faturamento (produtos, taxa de entrega, acréscimos) e descontos: Saipos (public.dre_faturamento; sem cancelados).
 // - Frees (dinheiro e Pix), entregadores e vales: caixas fechados do mês (dre_contas.fonte diz a linha).
-// - Notas de compra e de serviço: pela DATA DA NOTA, pagas ou não (dono, 22/12/2026, como na planilha antiga), na conta do
+// - Notas de compra e de serviço: pela DATA DA NOTA (ou no mês em que a mercadoria chegou, dre_mes), pagas ou não (dono, 22/12/2026, como na planilha antiga), na conta do
 //   fornecedor; devolução desconta. O dinheiro pelo dia do pagamento fica no DFC (dfc.js).
 // - Gastos do cofre: pela conta do DRE escolhida no lançamento, menos os que pagaram uma nota (já contada).
 // - Valor digitado pelo dono no mês (dre_valores), para o que ainda não tem fonte (impostos, salários...).
@@ -17,7 +17,7 @@ import { lerValor, totaisDoMes } from './caixa.js';
 import { nomeMes } from './meses.js';
 import { somarDias } from './rotina-tarefas.js';
 import { buscarTudo, carregarPagamentos } from './pagamentos.js';
-import { lancamentosDre, cofreRepetido, sugerirConta, valorNoDre } from './lancamentos-dre.js';
+import { lancamentosDre, cofreRepetido, sugerirConta, valorNoDre, mesNoDre, somarMes } from './lancamentos-dre.js';
 
 const brl = (v) => (v < 0 ? '−' : '') + 'R$ ' + Math.abs(Number(v || 0)).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
 const centavos = (v) => Math.round(Number(v || 0) * 100) / 100;
@@ -118,7 +118,7 @@ async function telaHistorico(caixa, unidade, mes) {
         b.subtotal && linha(`(=) ${b.subtotal.nome}`, b.subtotal.valor, 'dre-subtotal' + (b.subtotal.valor < 0 ? ' dre-negativo' : ''))))));
 }
 
-const COMPRA = 'chave, cnpj_emitente, emitente, emitida_em, valor, tipo_nf, situacao, dre_conta_id, dre_fora';
+const COMPRA = 'chave, cnpj_emitente, emitente, emitida_em, valor, tipo_nf, situacao, dre_conta_id, dre_fora, dre_mes';
 const SERVICO = 'id, cnpj_prestador, prestador, emitida_em, valor, situacao, dre_conta_id, dre_fora';
 const LINHA = 'id, data, valor, situacao, dre_conta_id, motivo, competencia, juros';
 
@@ -177,8 +177,9 @@ export async function telaDre(conteudo, ctx) {
     supabase.from('dre_valores').select('*').eq('unidade', unidade).eq('mes', mes),
     // Meses da planilha antiga: as linhas de faturamento bastam para saber quais meses existem.
     supabase.from('dre_historico').select('mes').eq('unidade', unidade).eq('grupo', 'Faturamento'),
+    // Desde o mês anterior: as notas do fim dele podem contar neste.
     buscarTudo(() => supabase.from('notas_compra').select(COMPRA).eq('unidade', unidade)
-      .gte('emitida_em', `${mes}T00:00:00-03:00`).lt('emitida_em', `${somarDias(fim, 1)}T00:00:00-03:00`).order('chave')),
+      .gte('emitida_em', `${somarMes(mes, -1)}T00:00:00-03:00`).lt('emitida_em', `${somarDias(fim, 1)}T00:00:00-03:00`).order('chave')),
     buscarTudo(() => supabase.from('notas_servico').select(SERVICO).eq('unidade', unidade).gte('emitida_em', mes).lte('emitida_em', fim).order('id')),
     buscarTudo(() => supabase.from('extrato_lancamentos').select(LINHA).eq('unidade', unidade).eq('competencia', mes).order('id')),
     buscarTudo(() => supabase.from('extrato_lancamentos').select(LINHA).eq('unidade', unidade).gte('data', mes).lte('data', fim).order('id')),
@@ -193,7 +194,8 @@ export async function telaDre(conteudo, ctx) {
   }
   const fat = fatR.data ?? {};
   const linhas = [...new Map([...refR.data, ...diaR.data].map((l) => [l.id, l])).values()];
-  const lancamentos = lancamentosDre({ mes, fim, contas: contasR.data, compras: comprasR.data, servicos: servicosR.data, linhas, pagamentos: pag.pagamentos, cofre: cofreR.data });
+  const compras = comprasR.data.filter((n) => mesNoDre(n) === mes);
+  const lancamentos = lancamentosDre({ mes, fim, contas: contasR.data, compras, servicos: servicosR.data, linhas, pagamentos: pag.pagamentos, cofre: cofreR.data });
   const dre = montarDre({ contas: contasR.data, fat, caixa: valoresDoCaixa(caixasR.data), digitados: digR.data, lancamentos });
   const base = dre.faturamento;
 
@@ -255,10 +257,10 @@ export async function telaDre(conteudo, ctx) {
 
   const pendentes = diaR.data.filter((l) => l.situacao === 'pendente').length;
   const repetidas = dre.blocos.flatMap((b) => b.linhas).filter((x) => (x.banco || x.notas) && x.digitado).map((x) => x.conta.nome);
-  const cofreDobro = cofreRepetido({ compras: comprasR.data, servicos: servicosR.data, cofre: cofreR.data, pagamentos: pag.pagamentos });
+  const cofreDobro = cofreRepetido({ compras, servicos: servicosR.data, cofre: cofreR.data, pagamentos: pag.pagamentos });
   const semConta = [...semCompraR.data.filter((n) => n.situacao === 'autorizada').map((n) => ({ tipo: 'compra', cnpj: n.cnpj_emitente, nome: n.emitente, n })),
     ...semServicoR.data.filter((n) => n.situacao === 'ok').map((n) => ({ tipo: 'servico', cnpj: n.cnpj_prestador, nome: n.prestador, n }))].filter((x) => !x.n.dre_conta_id && !x.n.dre_fora && Number(x.n.valor) > 0);
-  const doMes = new Set([...comprasR.data.map((n) => n.chave), ...servicosR.data.map((n) => n.id)]);
+  const doMes = new Set([...compras.map((n) => n.chave), ...servicosR.data.map((n) => n.id)]);
   const semContaMes = centavos(semConta.filter((x) => doMes.has(x.n.chave ?? x.n.id)).reduce((s, x) => s + valorNoDre(x.tipo, x.n), 0));
   const avisos = [
     Number(fat.sem_detalhe) > 0 && `${fat.sem_detalhe} pedidos do mês ainda estão sendo recarregados da Saipos com o detalhe do faturamento; até lá, eles contam inteiros em "Produtos".`,
@@ -269,7 +271,7 @@ export async function telaDre(conteudo, ctx) {
     semContaMes > 0 && `Faltam ${brl(semContaMes)} em notas deste mês sem conta do DRE: escolha a conta dos fornecedores abaixo.`,
   ].filter(Boolean);
   const atual = el('div', {},
-    el('p', { class: 'section-desc' }, `${Number(fat.pedidos || 0).toLocaleString('pt-BR')} pedidos, sem cancelados. Origem de cada valor: Saipos, caixa (caixas fechados), notas (pela data da nota), cofre, banco (pagamentos sem nota) ou digitado por você. Para ver o dinheiro pelo dia do pagamento, use o DFC.`),
+    el('p', { class: 'section-desc' }, `${Number(fat.pedidos || 0).toLocaleString('pt-BR')} pedidos, sem cancelados. Origem de cada valor: Saipos, caixa (caixas fechados), notas (pela data da nota, ou no mês em que a mercadoria chegou), cofre, banco (pagamentos sem nota) ou digitado por você. Para ver o dinheiro pelo dia do pagamento, use o DFC.`),
     avisos.map((t) => el('p', { class: 'aviso' }, t)),
     semConta.length > 0 && blocoFornecedores({ semConta, contas: contasR.data.filter((c) => !c.fonte), unidade, recarregar }),
     el('div', { class: 'dre-tabela' }, faturamento, blocos));

@@ -18,6 +18,11 @@ export const MOTIVOS = [
 
 // Nota que conta no DRE: compra autorizada (devolução, tpNF 0, desconta) ou serviço conferido.
 const contaNoDre = (tipo, n) => !n.dre_fora && Number(n.valor) > 0 && (tipo === 'compra' ? n.situacao === 'autorizada' : n.situacao === 'ok');
+// Mês da emissão (horário de Brasília) e mês em que a nota de compra conta no DRE: o da emissão, ou o que o dono escolheu
+// porque a mercadoria chegou no mês seguinte (dre_mes).
+export const mesEmissao = (n) => new Date(n.emitida_em).toLocaleDateString('en-CA', { timeZone: 'America/Sao_Paulo' }).slice(0, 7) + '-01';
+export const mesNoDre = (n) => n.dre_mes ?? mesEmissao(n);
+export const somarMes = (mes01, k) => { const [a, m] = mes01.split('-').map(Number); return new Date(Date.UTC(a, m - 1 + k, 1)).toISOString().slice(0, 10); };
 export const valorNoDre = (tipo, n) => (tipo === 'compra' && n.tipo_nf === '0' ? -1 : 1) * Number(n.valor);
 
 // Tudo o que entra no DRE além de Saipos, caixa e digitado: [{conta_id, valor (custo positivo), origem}].
